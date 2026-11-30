@@ -1,7 +1,13 @@
 import { Toast } from "@raycast/api";
+import { ERROR_MESSAGES } from "../cli/errors";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { createCopyErrorAction, getErrorMessage } from "../feedback/error-actions";
-import { totalReadFailureIncludes, type StatusRefreshResult } from "./result";
+import {
+  isExpectedStatusRead,
+  reportedReadFailures,
+  totalReadFailureIncludes,
+  type StatusRefreshResult,
+} from "./result";
 
 function fulfilledStatusMessage(result: StatusRefreshResult): string {
   const parts: string[] = [];
@@ -15,16 +21,10 @@ function fulfilledStatusMessage(result: StatusRefreshResult): string {
 }
 
 function failureMessage(result: StatusRefreshResult): string {
-  const failures: Array<{ label: string; message: string }> = [];
-  if (result.listeningMode.status === "rejected") {
-    failures.push({ label: "Listening Mode", message: getErrorMessage(result.listeningMode.reason) });
-  }
-  if (result.conversationAwareness.status === "rejected") {
-    failures.push({
-      label: "Conversation Awareness",
-      message: getErrorMessage(result.conversationAwareness.reason),
-    });
-  }
+  const failures = reportedReadFailures(result).map(({ label, reason }) => ({
+    label,
+    message: getErrorMessage(reason),
+  }));
 
   if (failures.length === 2 && failures[0].message === failures[1].message) {
     return failures[0].message;
@@ -49,41 +49,54 @@ function subtitleDispatchFailureMessage(result: StatusRefreshResult): string {
   return failures.map(({ label, message }) => `${label}: ${message}`).join(" · ");
 }
 
-export async function finishToast(toast: Toast, result: StatusRefreshResult): Promise<void> {
-  const listeningSucceeded = result.listeningMode.status === "fulfilled";
-  const conversationSucceeded = result.conversationAwareness.status === "fulfilled";
-  const listeningRefreshLaunched = result.subtitleDispatch.listeningMode.status === "fulfilled";
-  const conversationRefreshLaunched = result.subtitleDispatch.conversationAwareness.status === "fulfilled";
+function applyExpectedToast(toast: Toast, result: StatusRefreshResult): void {
+  toast.style = Toast.Style.Success;
+  toast.primaryAction = undefined;
+  toast.secondaryAction = undefined;
 
-  if (listeningSucceeded && conversationSucceeded && listeningRefreshLaunched && conversationRefreshLaunched) {
-    toast.style = Toast.Style.Success;
+  if (result.listeningMode.status === "fulfilled" || result.conversationAwareness.status === "fulfilled") {
     toast.title = "Status read";
     toast.message = fulfilledStatusMessage(result);
-    toast.primaryAction = undefined;
-    toast.secondaryAction = undefined;
-  } else if (totalReadFailureIncludes(result, "no-device") && listeningRefreshLaunched && conversationRefreshLaunched) {
-    toast.style = Toast.Style.Success;
+    return;
+  }
+  if (totalReadFailureIncludes(result, "no-device")) {
     toast.title = "Not connected";
-    toast.message = "Connect your AirPods or Beats to your Mac and try again.";
-    toast.primaryAction = undefined;
-    toast.secondaryAction = undefined;
-  } else {
-    const partial = listeningSucceeded || conversationSucceeded;
-    const confirmed = fulfilledStatusMessage(result);
-    const readFailure = failureMessage(result);
-    const dispatchFailure = subtitleDispatchFailureMessage(result);
-    const failures = [readFailure, dispatchFailure].filter(Boolean);
-    const message = [confirmed, ...failures].filter(Boolean).join(" · ");
+    toast.message = ERROR_MESSAGES["no-device"];
+    return;
+  }
+  toast.title = "Not supported";
+  toast.message = ERROR_MESSAGES.unsupported;
+}
 
-    toast.style = Toast.Style.Failure;
-    if (dispatchFailure && !readFailure) {
-      toast.title = "Could not refresh subtitles";
-    } else {
-      toast.title = partial ? "Status partially read" : "Failed to read status";
-    }
-    toast.message = message;
-    toast.primaryAction = createCopyErrorAction(message);
-    toast.secondaryAction = undefined;
+function applyFailureToast(toast: Toast, result: StatusRefreshResult): void {
+  const confirmed = fulfilledStatusMessage(result);
+  const readFailure = failureMessage(result);
+  const notConnected = totalReadFailureIncludes(result, "no-device") ? ERROR_MESSAGES["no-device"] : "";
+  const dispatchFailure = subtitleDispatchFailureMessage(result);
+  const message = [confirmed, readFailure, notConnected, dispatchFailure].filter(Boolean).join(" · ");
+  const partial = result.listeningMode.status === "fulfilled" || result.conversationAwareness.status === "fulfilled";
+
+  toast.style = Toast.Style.Failure;
+  toast.title =
+    dispatchFailure && !readFailure
+      ? "Could not refresh subtitles"
+      : partial
+        ? "Status partially read"
+        : "Failed to read status";
+  toast.message = message;
+  toast.primaryAction = createCopyErrorAction(message);
+  toast.secondaryAction = undefined;
+}
+
+export async function finishToast(toast: Toast, result: StatusRefreshResult): Promise<void> {
+  const launchesSucceeded =
+    result.subtitleDispatch.listeningMode.status === "fulfilled" &&
+    result.subtitleDispatch.conversationAwareness.status === "fulfilled";
+
+  if (isExpectedStatusRead(result) && launchesSucceeded) {
+    applyExpectedToast(toast, result);
+  } else {
+    applyFailureToast(toast, result);
   }
 
   await toast.show();

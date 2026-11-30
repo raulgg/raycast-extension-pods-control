@@ -5,7 +5,7 @@ import { CYCLE_LISTENING_MODE_COMMAND_NAME, TOGGLE_CONVERSATION_AWARENESS_COMMAN
 import { formatStatusSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleSnapshotOperation } from "../subtitles/coordination";
 import { finishToast } from "./feedback";
-import { totalReadFailureIncludes, type StatusRefreshResult } from "./result";
+import { isNotSupportedRead, totalReadFailureIncludes, type StatusRefreshResult } from "./result";
 import type {
   ConversationAwarenessSubtitleRefreshContext,
   ListeningModeSubtitleRefreshContext,
@@ -94,6 +94,8 @@ async function publishStatusSubtitle(
     await publishCommandSubtitle(subtitle, { channel: "status", revision });
   } else if (totalReadFailureIncludes(result, "no-device")) {
     await publishCommandSubtitle("Not connected", { channel: "status", revision });
+  } else if (isNotSupportedRead(result)) {
+    await publishCommandSubtitle("Not supported", { channel: "status", revision });
   } else if (totalReadFailureIncludes(result, "unavailable")) {
     await resetCommandSubtitle({ channel: "status", revision });
   }

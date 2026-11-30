@@ -58,6 +58,10 @@ Open **Manage CLI**. It detects unlinked or incomplete Homebrew installs and an 
 
 **Pods Status** reports **Not connected** if no AirPods or Beats are connected. Connect your device to your Mac. If several compatible devices are connected, disconnect the extras as the extension does not choose between devices.
 
+### "Not supported"
+
+**Pods Status** reports **Not supported** when the connected device supports neither listening mode nor Conversation Awareness. Support depends on the model and firmware. No extension setting adds it. When the device supports one of those features, Pods Status reports the feature it could read.
+
 ### Adaptive or Conversation Awareness is not supported
 
 Whether Adaptive or Conversation Awareness is supported depends on your device's model and firmware. Check the [compatibility matrix](https://github.com/raulgg/pods-control/blob/HEAD/docs/compatibility.md). No extension setting adds support your model does not have.
