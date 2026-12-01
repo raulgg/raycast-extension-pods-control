@@ -64,8 +64,8 @@ function applyExpectedToast(toast: Toast, result: StatusRefreshResult): void {
     toast.message = ERROR_MESSAGES["no-device"];
     return;
   }
-  toast.title = "Not supported";
-  toast.message = ERROR_MESSAGES.unsupported;
+  toast.title = "No supported features";
+  toast.message = "The connected device supports neither listening mode nor Conversation Awareness.";
 }
 
 function applyFailureToast(toast: Toast, result: StatusRefreshResult): void {

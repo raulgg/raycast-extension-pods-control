@@ -95,7 +95,7 @@ async function publishStatusSubtitle(
   } else if (totalReadFailureIncludes(result, "no-device")) {
     await publishCommandSubtitle("Not connected", { channel: "status", revision });
   } else if (isNotSupportedRead(result)) {
-    await publishCommandSubtitle("Not supported", { channel: "status", revision });
+    await publishCommandSubtitle("No supported features", { channel: "status", revision });
   } else if (totalReadFailureIncludes(result, "unavailable")) {
     await resetCommandSubtitle({ channel: "status", revision });
   }
