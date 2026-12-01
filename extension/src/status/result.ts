@@ -14,45 +14,54 @@ export interface StatusRefreshResult {
 
 type StatusReads = Pick<StatusRefreshResult, "listeningMode" | "conversationAwareness">;
 
-function rejectedCode(read: PromiseSettledResult<unknown>): CliErrorCode | null {
+export interface DisplayedReadFailure {
+  label: "Listening Mode" | "Conversation Awareness";
+  reason: unknown;
+}
+
+function readCliErrorCode(read: PromiseSettledResult<unknown>): CliErrorCode | null {
   if (read.status !== "rejected" || !(read.reason instanceof CliError)) return null;
   return read.reason.code;
 }
 
-function isStatusGap(read: PromiseSettledResult<unknown>): boolean {
-  const code = rejectedCode(read);
+function isExpectedAbsence(read: PromiseSettledResult<unknown>): boolean {
+  const code = readCliErrorCode(read);
   return code === "unsupported" || code === "no-device";
 }
 
-export function totalReadFailureIncludes(result: StatusReads, code: "no-device" | "unavailable"): boolean {
-  if (result.listeningMode.status !== "rejected" || result.conversationAwareness.status !== "rejected") return false;
-
-  return rejectedCode(result.listeningMode) === code || rejectedCode(result.conversationAwareness) === code;
+export function hasConfirmedFeature(result: StatusReads): boolean {
+  return result.listeningMode.status === "fulfilled" || result.conversationAwareness.status === "fulfilled";
 }
 
-export function isNotSupportedRead(result: StatusReads): boolean {
+export function hasTotalReadFailure(result: StatusReads, code: "no-device" | "unavailable"): boolean {
+  if (result.listeningMode.status !== "rejected" || result.conversationAwareness.status !== "rejected") return false;
+
+  return readCliErrorCode(result.listeningMode) === code || readCliErrorCode(result.conversationAwareness) === code;
+}
+
+export function hasNoSupportedFeatures(result: StatusReads): boolean {
   return (
-    rejectedCode(result.listeningMode) === "unsupported" && rejectedCode(result.conversationAwareness) === "unsupported"
+    readCliErrorCode(result.listeningMode) === "unsupported" &&
+    readCliErrorCode(result.conversationAwareness) === "unsupported"
   );
 }
 
-export function isExpectedStatusRead(result: StatusReads): boolean {
+export function isNormalStatusRead(result: StatusReads): boolean {
   // Not connected wins even when the other read failed for another reason.
-  if (totalReadFailureIncludes(result, "no-device") || isNotSupportedRead(result)) return true;
+  if (hasTotalReadFailure(result, "no-device") || hasNoSupportedFeatures(result)) return true;
 
   const reads = [result.listeningMode, result.conversationAwareness];
-  const confirmed = reads.some((read) => read.status === "fulfilled");
-  return confirmed && reads.every((read) => read.status === "fulfilled" || isStatusGap(read));
+  return hasConfirmedFeature(result) && reads.every((read) => read.status === "fulfilled" || isExpectedAbsence(read));
 }
 
-export function reportedReadFailures(result: StatusReads): Array<{ label: string; reason: unknown }> {
-  if (totalReadFailureIncludes(result, "no-device")) return [];
+export function collectDisplayedReadFailures(result: StatusReads): DisplayedReadFailure[] {
+  if (hasTotalReadFailure(result, "no-device")) return [];
 
-  const failures: Array<{ label: string; reason: unknown }> = [];
-  if (result.listeningMode.status === "rejected" && !isStatusGap(result.listeningMode)) {
+  const failures: DisplayedReadFailure[] = [];
+  if (result.listeningMode.status === "rejected" && !isExpectedAbsence(result.listeningMode)) {
     failures.push({ label: "Listening Mode", reason: result.listeningMode.reason });
   }
-  if (result.conversationAwareness.status === "rejected" && !isStatusGap(result.conversationAwareness)) {
+  if (result.conversationAwareness.status === "rejected" && !isExpectedAbsence(result.conversationAwareness)) {
     failures.push({ label: "Conversation Awareness", reason: result.conversationAwareness.reason });
   }
   return failures;

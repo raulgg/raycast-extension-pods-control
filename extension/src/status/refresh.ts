@@ -5,7 +5,7 @@ import { CYCLE_LISTENING_MODE_COMMAND_NAME, TOGGLE_CONVERSATION_AWARENESS_COMMAN
 import { formatStatusSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleSnapshotOperation } from "../subtitles/coordination";
 import { finishToast } from "./feedback";
-import { isNotSupportedRead, totalReadFailureIncludes, type StatusRefreshResult } from "./result";
+import { hasNoSupportedFeatures, hasTotalReadFailure, type StatusRefreshResult } from "./result";
 import type {
   ConversationAwarenessSubtitleRefreshContext,
   ListeningModeSubtitleRefreshContext,
@@ -92,11 +92,11 @@ async function publishStatusSubtitle(
   const subtitle = formatStatusSubtitle(statusSnapshot(result));
   if (subtitle) {
     await publishCommandSubtitle(subtitle, { channel: "status", revision });
-  } else if (totalReadFailureIncludes(result, "no-device")) {
+  } else if (hasTotalReadFailure(result, "no-device")) {
     await publishCommandSubtitle("Not connected", { channel: "status", revision });
-  } else if (isNotSupportedRead(result)) {
+  } else if (hasNoSupportedFeatures(result)) {
     await publishCommandSubtitle("No supported features", { channel: "status", revision });
-  } else if (totalReadFailureIncludes(result, "unavailable")) {
+  } else if (hasTotalReadFailure(result, "unavailable")) {
     await resetCommandSubtitle({ channel: "status", revision });
   }
   // Preserve the last confirmed subtitle on transient or malformed reads.

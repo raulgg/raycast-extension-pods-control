@@ -3,13 +3,18 @@ import { ERROR_MESSAGES } from "../cli/errors";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { createCopyErrorAction, getErrorMessage } from "../feedback/error-actions";
 import {
-  isExpectedStatusRead,
-  reportedReadFailures,
-  totalReadFailureIncludes,
+  collectDisplayedReadFailures,
+  hasConfirmedFeature,
+  hasNoSupportedFeatures,
+  hasTotalReadFailure,
+  isNormalStatusRead,
   type StatusRefreshResult,
 } from "./result";
 
-function fulfilledStatusMessage(result: StatusRefreshResult): string {
+const NO_SUPPORTED_FEATURES_MESSAGE =
+  "The connected device supports neither listening mode nor Conversation Awareness.";
+
+function formatConfirmedStatusMessage(result: StatusRefreshResult): string {
   const parts: string[] = [];
   if (result.listeningMode.status === "fulfilled") {
     parts.push(`Listening Mode: ${listeningModeSubtitle(result.listeningMode.value)}`);
@@ -20,8 +25,8 @@ function fulfilledStatusMessage(result: StatusRefreshResult): string {
   return parts.join(" · ");
 }
 
-function failureMessage(result: StatusRefreshResult): string {
-  const failures = reportedReadFailures(result).map(({ label, reason }) => ({
+function formatReadFailureMessage(result: StatusRefreshResult): string {
+  const failures = collectDisplayedReadFailures(result).map(({ label, reason }) => ({
     label,
     message: getErrorMessage(reason),
   }));
@@ -32,7 +37,7 @@ function failureMessage(result: StatusRefreshResult): string {
   return failures.map(({ label, message }) => `${label}: ${message}`).join(" · ");
 }
 
-function subtitleDispatchFailureMessage(result: StatusRefreshResult): string {
+function formatSubtitleDispatchFailureMessage(result: StatusRefreshResult): string {
   const failures: Array<{ label: string; message: string }> = [];
   if (result.subtitleDispatch.listeningMode.status === "rejected") {
     failures.push({
@@ -49,52 +54,58 @@ function subtitleDispatchFailureMessage(result: StatusRefreshResult): string {
   return failures.map(({ label, message }) => `${label}: ${message}`).join(" · ");
 }
 
-function applyExpectedToast(toast: Toast, result: StatusRefreshResult): void {
+function applyNormalStatusToast(toast: Toast, result: StatusRefreshResult): void {
   toast.style = Toast.Style.Success;
   toast.primaryAction = undefined;
   toast.secondaryAction = undefined;
 
-  if (result.listeningMode.status === "fulfilled" || result.conversationAwareness.status === "fulfilled") {
+  if (hasConfirmedFeature(result)) {
     toast.title = "Status read";
-    toast.message = fulfilledStatusMessage(result);
+    toast.message = formatConfirmedStatusMessage(result);
     return;
   }
-  if (totalReadFailureIncludes(result, "no-device")) {
+  if (hasTotalReadFailure(result, "no-device")) {
     toast.title = "Not connected";
     toast.message = ERROR_MESSAGES["no-device"];
     return;
   }
-  toast.title = "No supported features";
-  toast.message = "The connected device supports neither listening mode nor Conversation Awareness.";
+  if (hasNoSupportedFeatures(result)) {
+    toast.title = "No supported features";
+    toast.message = NO_SUPPORTED_FEATURES_MESSAGE;
+  }
+}
+
+function chooseFailureToastTitle(result: StatusRefreshResult, readFailure: string, dispatchFailure: string): string {
+  if (dispatchFailure && !readFailure) return "Could not refresh subtitles";
+  if (hasConfirmedFeature(result)) return "Status partially read";
+  return "Failed to read status";
 }
 
 function applyFailureToast(toast: Toast, result: StatusRefreshResult): void {
-  const confirmed = fulfilledStatusMessage(result);
-  const readFailure = failureMessage(result);
-  const notConnected = totalReadFailureIncludes(result, "no-device") ? ERROR_MESSAGES["no-device"] : "";
-  const dispatchFailure = subtitleDispatchFailureMessage(result);
-  const message = [confirmed, readFailure, notConnected, dispatchFailure].filter(Boolean).join(" · ");
-  const partial = result.listeningMode.status === "fulfilled" || result.conversationAwareness.status === "fulfilled";
+  const readFailure = formatReadFailureMessage(result);
+  const dispatchFailure = formatSubtitleDispatchFailureMessage(result);
+  const notConnected = hasTotalReadFailure(result, "no-device") ? ERROR_MESSAGES["no-device"] : "";
+  const message = [formatConfirmedStatusMessage(result), readFailure, notConnected, dispatchFailure]
+    .filter(Boolean)
+    .join(" · ");
 
   toast.style = Toast.Style.Failure;
-  toast.title =
-    dispatchFailure && !readFailure
-      ? "Could not refresh subtitles"
-      : partial
-        ? "Status partially read"
-        : "Failed to read status";
+  toast.title = chooseFailureToastTitle(result, readFailure, dispatchFailure);
   toast.message = message;
   toast.primaryAction = createCopyErrorAction(message);
   toast.secondaryAction = undefined;
 }
 
-export async function finishToast(toast: Toast, result: StatusRefreshResult): Promise<void> {
-  const launchesSucceeded =
+function hasSuccessfulSubtitleLaunches(result: StatusRefreshResult): boolean {
+  return (
     result.subtitleDispatch.listeningMode.status === "fulfilled" &&
-    result.subtitleDispatch.conversationAwareness.status === "fulfilled";
+    result.subtitleDispatch.conversationAwareness.status === "fulfilled"
+  );
+}
 
-  if (isExpectedStatusRead(result) && launchesSucceeded) {
-    applyExpectedToast(toast, result);
+export async function finishToast(toast: Toast, result: StatusRefreshResult): Promise<void> {
+  if (isNormalStatusRead(result) && hasSuccessfulSubtitleLaunches(result)) {
+    applyNormalStatusToast(toast, result);
   } else {
     applyFailureToast(toast, result);
   }
