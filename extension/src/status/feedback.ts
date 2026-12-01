@@ -5,14 +5,10 @@ import { createCopyErrorAction, getErrorMessage } from "../feedback/error-action
 import {
   collectDisplayedReadFailures,
   hasConfirmedFeature,
-  hasNoSupportedFeatures,
   hasTotalReadFailure,
   isNormalStatusRead,
   type StatusRefreshResult,
 } from "./result";
-
-const NO_SUPPORTED_FEATURES_MESSAGE =
-  "The connected device supports neither listening mode nor Conversation Awareness.";
 
 function formatConfirmedStatusMessage(result: StatusRefreshResult): string {
   const parts: string[] = [];
@@ -67,11 +63,6 @@ function applyNormalStatusToast(toast: Toast, result: StatusRefreshResult): void
   if (hasTotalReadFailure(result, "no-device")) {
     toast.title = "Not connected";
     toast.message = ERROR_MESSAGES["no-device"];
-    return;
-  }
-  if (hasNoSupportedFeatures(result)) {
-    toast.title = "No supported features";
-    toast.message = NO_SUPPORTED_FEATURES_MESSAGE;
   }
 }
 

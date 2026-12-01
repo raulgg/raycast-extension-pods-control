@@ -28,10 +28,6 @@ _Avoid_: available, compatible
 The state where macOS does not expose the device's features at all, for example because the device is not the audio output.
 _Avoid_: not supported (for this state)
 
-**No supported features**:
-The state where a compatible device is connected but supports neither the listening mode nor Conversation Awareness.
-_Avoid_: not supported, unsupported device, incompatible, unavailable
-
 ## Features
 
 **Feature**:

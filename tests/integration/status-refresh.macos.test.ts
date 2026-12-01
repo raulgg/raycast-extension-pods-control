@@ -439,11 +439,11 @@ test.skipIf(process.platform !== "darwin")(
 );
 
 test.skipIf(process.platform !== "darwin")(
-  "reports confirmed Conversation Awareness when the listening mode is unsupported",
+  "reports a partial status when the listening mode is unavailable",
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("unsupported"));
+    vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("unavailable"));
     vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
@@ -451,83 +451,12 @@ test.skipIf(process.platform !== "darwin")(
     await runStatusRefresh({ showFeedback: true });
     // Then
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "CA ●" });
-    expect(toast.style).toBe(Toast.Style.Success);
-    expect(toast.title).toBe("Status read");
-    expect(toast.message).toBe("Conversation Awareness: On ●");
-    expect(toast.primaryAction).toBeUndefined();
-    expect(mockLaunchCommand).toHaveBeenCalledWith(
-      expect.objectContaining({
-        context: expect.objectContaining({ operation: "refresh-listening-mode-subtitle", mode: null }),
-      }),
-    );
-  },
-);
-
-test.skipIf(process.platform !== "darwin")(
-  "reports No supported features when neither feature is supported",
-  async () => {
-    // Given
-    using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("unsupported"));
-    vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
-    const toast = makeToast();
-    mockShowToast.mockResolvedValueOnce(toast);
-    // When
-    await runStatusRefresh({ showFeedback: true });
-    // Then
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "No supported features" });
-    expect(toast.style).toBe(Toast.Style.Success);
-    expect(toast.title).toBe("No supported features");
-    expect(toast.message).toBe("The connected device supports neither listening mode nor Conversation Awareness.");
-    expect(toast.primaryAction).toBeUndefined();
-    expect(toast.secondaryAction).toBeUndefined();
-    expect(mockLaunchCommand).toHaveBeenCalledWith(
-      expect.objectContaining({
-        context: expect.objectContaining({ operation: "refresh-listening-mode-subtitle", mode: null }),
-      }),
-    );
-    expect(mockLaunchCommand).toHaveBeenCalledWith(
-      expect.objectContaining({
-        context: expect.objectContaining({ operation: "refresh-conversation-awareness-subtitle", state: null }),
-      }),
-    );
-  },
-);
-
-test.skipIf(process.platform !== "darwin")(
-  "reports a subtitle launch failure when neither feature is supported",
-  async () => {
-    // Given
-    using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("unsupported"));
-    vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
-    const toast = makeToast();
-    const launchError = new Error("Cycle Listening Mode is disabled");
-    mockShowToast.mockResolvedValueOnce(toast);
-    mockLaunchCommand.mockRejectedValueOnce(launchError);
-    // When
-    await runStatusRefresh({ showFeedback: true });
-    // Then
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "No supported features" });
     expect(toast.style).toBe(Toast.Style.Failure);
-    expect(toast.title).toBe("Could not refresh subtitles");
-    expect(toast.message).toBe("Listening Mode subtitle: Cycle Listening Mode is disabled");
+    expect(toast.title).toBe("Status partially read");
+    expect(toast.message).toBe(
+      "Conversation Awareness: On ● · Listening Mode: This feature is unavailable on your AirPods or Beats right now.",
+    );
     expect(toast.primaryAction).toEqual(expect.objectContaining({ title: "Copy Error" }));
-  },
-);
-
-test.skipIf(process.platform !== "darwin")(
-  "stays silent when a background refresh finds no supported features",
-  async () => {
-    // Given
-    using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("unsupported"));
-    vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
-    // When
-    await runStatusRefresh({ showFeedback: false });
-    // Then
-    expect(mockShowToast).not.toHaveBeenCalled();
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "No supported features" });
   },
 );
 

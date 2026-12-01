@@ -39,16 +39,9 @@ export function hasTotalReadFailure(result: StatusReads, code: "no-device" | "un
   return readCliErrorCode(result.listeningMode) === code || readCliErrorCode(result.conversationAwareness) === code;
 }
 
-export function hasNoSupportedFeatures(result: StatusReads): boolean {
-  return (
-    readCliErrorCode(result.listeningMode) === "unsupported" &&
-    readCliErrorCode(result.conversationAwareness) === "unsupported"
-  );
-}
-
 export function isNormalStatusRead(result: StatusReads): boolean {
   // Not connected wins even when the other read failed for another reason.
-  if (hasTotalReadFailure(result, "no-device") || hasNoSupportedFeatures(result)) return true;
+  if (hasTotalReadFailure(result, "no-device")) return true;
 
   const reads = [result.listeningMode, result.conversationAwareness];
   return hasConfirmedFeature(result) && reads.every((read) => read.status === "fulfilled" || isExpectedAbsence(read));
