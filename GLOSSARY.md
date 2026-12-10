@@ -25,7 +25,7 @@ Describes a listening mode or Conversation Awareness that the device's model and
 _Avoid_: available, compatible
 
 **Unavailable**:
-The state where macOS does not expose the device's features at all, for example because the device is not the audio output.
+The state where macOS does not expose a feature of the device, for example Conversation Awareness while the device is not the audio output.
 _Avoid_: not supported (for this state)
 
 ## Features
@@ -115,7 +115,7 @@ _Avoid_: combined subtitle
 The subtitle "Pods Control", shown when a command has no confirmed state to display.
 
 **Status refresh**:
-Reading the device's state and updating every subtitle with the result. This is what Pods Status is for.
+Reading the device's state and updating every subtitle and the Status widget with the result. This is what Pods Status is for.
 _Avoid_: refresh (alone), status read, status update, sync
 
 ## Widget
