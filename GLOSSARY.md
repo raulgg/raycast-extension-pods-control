@@ -69,6 +69,10 @@ _Avoid_: Conversational Awareness, CA (except in the compact status subtitle)
 The value of a feature as macOS reports it after a read or a change. The extension shows and reports only confirmed states.
 _Avoid_: current state, requested state
 
+**Last confirmed state**:
+The most recent confirmed state, still shown until a newer read confirms one, while that read is running or after it fails.
+_Avoid_: stale state, cached state, old state, saved state
+
 **Set**:
 To change a feature to a specific value: a listening mode, or Conversation Awareness On or Off.
 _Avoid_: apply, switch, enable, disable
@@ -97,7 +101,7 @@ _Avoid_: switch, flip
 ## Subtitles
 
 **Subtitle**:
-The text Raycast shows next to a command, used to display a confirmed state.
+The text Raycast shows next to a command, used to display a confirmed state. Text on a card is not a subtitle.
 
 **Feature subtitle**:
 The subtitle of Cycle Listening Mode or Toggle Conversation Awareness, showing the confirmed state of one feature.
@@ -112,7 +116,21 @@ The subtitle "Pods Control", shown when a command has no confirmed state to disp
 
 **Status refresh**:
 Reading the device's state and updating every subtitle with the result. This is what Pods Status is for.
-_Avoid_: status read, status update, sync
+_Avoid_: refresh (alone), status read, status update, sync
+
+## Widget
+
+**Status widget**:
+The Raycast widget that shows the device's confirmed listening mode and Conversation Awareness.
+_Avoid_: device widget, Pods widget, Status template (Raycast's Status template is a kind of card, not this widget)
+
+**Card**:
+What the Status widget shows in Root Search.
+_Avoid_: tile, panel
+
+**Widget refresh**:
+One run of the Status widget by Raycast, which updates its card.
+_Avoid_: refresh (alone), widget run, widget update
 
 ## CLI
 
