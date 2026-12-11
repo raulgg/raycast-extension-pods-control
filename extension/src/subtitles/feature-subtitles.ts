@@ -5,9 +5,11 @@ import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../feature
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleOperation } from "../subtitles/coordination";
 import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
 
-async function readFeature<State>(read: () => Promise<ConfirmedRead<State>>): Promise<FeatureRead<State>> {
+async function readFeature<State>(
+  readConfirmedState: () => Promise<ConfirmedRead<State>>,
+): Promise<FeatureRead<State>> {
   try {
-    return { status: "fulfilled", value: await read() };
+    return { status: "fulfilled", value: await readConfirmedState() };
   } catch (error) {
     return { status: "rejected", reason: error };
   }

@@ -111,7 +111,7 @@ function rejectedStatusReadResult(reason: unknown): {
   };
 }
 
-function confirmedStateOf<State>(read: FeatureRead<State>): PromiseSettledResult<State> {
+function settledStateOf<State>(read: FeatureRead<State>): PromiseSettledResult<State> {
   return read.status === "fulfilled" ? { status: "fulfilled", value: read.value.state } : read;
 }
 
@@ -123,8 +123,8 @@ export async function refreshStatus(): Promise<StatusRefreshResult> {
         PodsControlCli.getConversationAwareness(),
       ]);
       recordFeatureReads({ listeningMode: listeningModeRead, conversationAwareness: conversationAwarenessRead });
-      const listeningMode = confirmedStateOf(listeningModeRead);
-      const conversationAwareness = confirmedStateOf(conversationAwarenessRead);
+      const listeningMode = settledStateOf(listeningModeRead);
+      const conversationAwareness = settledStateOf(conversationAwarenessRead);
       const result = { listeningMode, conversationAwareness };
 
       await publishStatusSubtitle(result, revision);
