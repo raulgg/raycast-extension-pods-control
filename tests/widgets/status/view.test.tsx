@@ -118,8 +118,17 @@ function createWidgetView() {
         (row) => row.querySelectorAll('[data-testid="widget-list-item-accessory"]').length,
       );
     },
-    hasEmptyState() {
-      return container.querySelector('[data-testid="widget-empty-state"]') !== null;
+    rowIds() {
+      return Array.from(container.querySelectorAll('[data-testid="widget-list-item"]'), (row) =>
+        row.getAttribute("data-item-id"),
+      );
+    },
+    rowTextColor(rowId: string) {
+      return container
+        .querySelector(
+          `[data-testid="widget-list-item"][data-item-id="${rowId}"] [data-testid="widget-list-item-subtitle"]`,
+        )
+        ?.getAttribute("data-color");
     },
     cardActions() {
       return Array.from(
@@ -311,7 +320,7 @@ test("a card action launches its control command user-initiated", async () => {
   ]);
 });
 
-test("shows an empty card offering Manage CLI when the CLI is missing", async () => {
+test("shows the CLI not installed card as rows offering Manage CLI when the CLI is missing", async () => {
   // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
@@ -325,7 +334,7 @@ test("shows an empty card offering Manage CLI when the CLI is missing", async ()
 
   // Then
   expect(view.layout()).toBe("rows");
-  expect(view.hasEmptyState()).toBe(true);
-  expect(view.rowTexts()).toEqual([]);
+  expect(view.rowIds()).toEqual(["cli-not-installed", "manage-cli"]);
+  expect(view.rowTextColor("cli-not-installed")).toBe("raycast-orange");
   expect(view.cardActions()).toEqual(["Manage CLI"]);
 });

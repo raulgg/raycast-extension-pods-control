@@ -7,7 +7,14 @@ import {
   readConfirmedStateStore,
   type ConfirmedStateStore,
 } from "../../confirmed-state/read";
-import { mapConfirmedStateToCard, type Card, type CardAction, type FeatureRowId } from "./card";
+import {
+  mapConfirmedStateToCard,
+  type Card,
+  type CardAction,
+  type EmptyCardRowId,
+  type FeatureRowId,
+  type RowEmphasis,
+} from "./card";
 import {
   COMMAND_ACTION_LAUNCHES,
   launchCommandFromAction,
@@ -29,6 +36,32 @@ const FEATURE_ROW_ICONS: Record<FeatureRowId, Icon> = {
   "conversation-awareness": Icon.SpeechBubble,
 };
 
+const EMPTY_CARD_ROW_ICONS: Record<EmptyCardRowId, Icon> = {
+  device: Icon.Airpods,
+  "bluetooth-settings": Icon.Bluetooth,
+  "couldnt-read-status": Icon.Warning,
+  "cli-not-installed": Icon.Warning,
+  "refresh-pods-status-turned-off": Icon.Warning,
+  "manage-cli": Icon.Terminal,
+  "extension-settings": Icon.Gear,
+};
+
+const ROW_EMPHASIS_COLORS: Record<RowEmphasis, { iconTintColor: Color; textColor: Color }> = {
+  primary: { iconTintColor: Color.SecondaryText, textColor: Color.PrimaryText },
+  secondary: { iconTintColor: Color.SecondaryText, textColor: Color.SecondaryText },
+  warning: { iconTintColor: Color.Orange, textColor: Color.Orange },
+};
+
+interface CardRow {
+  id: string;
+  text: string;
+  emphasis: RowEmphasis;
+  icon: Icon;
+  iconTooltip: string;
+  clockTooltip: string | null;
+  actions: CardAction[];
+}
+
 async function runCardAction(action: CardAction): Promise<void> {
   switch (action) {
     case "open-extension-settings":
@@ -40,10 +73,6 @@ async function runCardAction(action: CardAction): Promise<void> {
     default:
       await launchCommandFromAction(action);
   }
-}
-
-function createRowIcon(source: Icon, tooltip: string) {
-  return { value: { source, tintColor: Color.SecondaryText }, tooltip };
 }
 
 function createClockAccessories(clockTooltip: string | null) {
@@ -98,36 +127,37 @@ function useStatusRefreshRequest(): boolean {
   return isRefreshPodsStatusTurnedOff;
 }
 
+function listCardRows(card: Card): CardRow[] {
+  if (card.kind === "empty") {
+    return card.rows.map((row) => ({ ...row, icon: EMPTY_CARD_ROW_ICONS[row.id], clockTooltip: null }));
+  }
+  return [
+    { id: "device", emphasis: "secondary", icon: Icon.Airpods, clockTooltip: null, ...card.deviceRow },
+    ...card.featureRows.map((row) => ({ ...row, emphasis: "primary" as const, icon: FEATURE_ROW_ICONS[row.id] })),
+  ];
+}
+
+// Every row's title is empty and its text is in the subtitle, so all text starts in one column: Raycast keeps
+// the title-to-subtitle spacing even for an empty title.
+function renderCardRow(row: CardRow) {
+  const { iconTintColor, textColor } = ROW_EMPHASIS_COLORS[row.emphasis];
+  return (
+    <Widget.List.Item
+      key={row.id}
+      id={row.id}
+      title=""
+      subtitle={{ value: row.text, color: textColor }}
+      icon={{ value: { source: row.icon, tintColor: iconTintColor }, tooltip: row.iconTooltip }}
+      accessories={createClockAccessories(row.clockTooltip)}
+      actions={renderActionPanel(row.actions)}
+    />
+  );
+}
+
 function PodsStatusCard({ card }: { card: Card }) {
-  // Every row's title is empty and its text is in the subtitle, so the device name and the values start in
-  // one column: Raycast keeps the title-to-subtitle spacing even for an empty title.
   return (
     <Widget.List layout="rows" isLoading={false} actions={renderActionPanel(card.actions)}>
-      {card.kind === "empty" ? (
-        <Widget.EmptyState title={card.title} subtitle={card.subtitle ?? undefined} />
-      ) : (
-        [
-          <Widget.List.Item
-            key="device"
-            id="device"
-            title=""
-            subtitle={{ value: card.deviceRow.text, color: Color.SecondaryText }}
-            icon={createRowIcon(Icon.Airpods, card.deviceRow.iconTooltip)}
-            actions={renderActionPanel(card.deviceRow.actions)}
-          />,
-          ...card.featureRows.map((row) => (
-            <Widget.List.Item
-              key={row.id}
-              id={row.id}
-              title=""
-              subtitle={{ value: row.text, color: Color.PrimaryText }}
-              icon={createRowIcon(FEATURE_ROW_ICONS[row.id], row.iconTooltip)}
-              accessories={createClockAccessories(row.clockTooltip)}
-              actions={renderActionPanel(row.actions)}
-            />
-          )),
-        ]
-      )}
+      {listCardRows(card).map(renderCardRow)}
     </Widget.List>
   );
 }

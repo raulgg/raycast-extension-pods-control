@@ -17,11 +17,30 @@ export type EmptyCardState =
   | "multiple-devices-connected"
   | "no-value-to-show";
 
+export type EmptyCardRowId =
+  | "device"
+  | "bluetooth-settings"
+  | "couldnt-read-status"
+  | "manage-cli"
+  | "cli-not-installed"
+  | "refresh-pods-status-turned-off"
+  | "extension-settings";
+
+/** A warning row names a problem the user has to fix. */
+export type RowEmphasis = "primary" | "secondary" | "warning";
+
+export interface EmptyCardRow {
+  id: EmptyCardRowId;
+  text: string;
+  emphasis: RowEmphasis;
+  iconTooltip: string;
+  actions: CardAction[];
+}
+
 export interface EmptyCard {
   kind: "empty";
   state: EmptyCardState;
-  title: string;
-  subtitle: string | null;
+  rows: EmptyCardRow[];
   actions: CardAction[];
 }
 
@@ -68,19 +87,31 @@ const DEVICE_ICON_TOOLTIP = "Device";
 const REFRESH_PODS_STATUS_TURNED_OFF_REASON = "Refresh Pods Status is turned off";
 const READ_FAILED_REASON = "Couldn't read the latest state";
 
-const EMPTY_CARD_COPY: Record<EmptyCardState, { title: string; subtitle: string | null }> = {
-  "cli-missing": { title: "CLI not installed", subtitle: "Open Manage CLI to set it up." },
-  "not-read-yet": { title: "Reading status…", subtitle: null },
-  "refresh-pods-status-turned-off": {
-    title: "Refresh Pods Status is turned off",
-    subtitle: "Turn it on to show the status here.",
+const MANAGE_CLI_ROW: EmptyCardRow = {
+  id: "manage-cli",
+  text: "Manage CLI",
+  emphasis: "secondary",
+  iconTooltip: "Install, update, or repair the CLI",
+  actions: ["manage-cli"],
+};
+
+const EXTENSION_SETTINGS_ROW: EmptyCardRow = {
+  id: "extension-settings",
+  text: "Extension Settings",
+  emphasis: "secondary",
+  iconTooltip: "Turn on Refresh Pods Status in Raycast Settings",
+  actions: ["open-extension-settings"],
+};
+
+const CONNECTION_CARD_ROWS: Record<ConnectionOutcome, { deviceRowText: string; bluetoothSettingsTooltip: string }> = {
+  "not-connected": {
+    deviceRowText: "Not connected",
+    bluetoothSettingsTooltip: "Connect your AirPods or Beats to your Mac",
   },
-  "not-connected": { title: "Not connected", subtitle: "Connect your AirPods or Beats to your Mac." },
   "multiple-devices-connected": {
-    title: "Multiple devices connected",
-    subtitle: "Disconnect all but one pair of AirPods or Beats.",
+    deviceRowText: "Multiple devices",
+    bluetoothSettingsTooltip: "Disconnect all but one pair of AirPods or Beats",
   },
-  "no-value-to-show": { title: "Couldn't read status", subtitle: null },
 };
 
 interface FeatureRowContext {
@@ -121,8 +152,107 @@ function selectRefreshPodsStatusOrSettingsAction(isRefreshPodsStatusTurnedOff: b
   return isRefreshPodsStatusTurnedOff ? "open-extension-settings" : "refresh-pods-status";
 }
 
-function createEmptyCard(state: EmptyCardState, actions: CardAction[]): EmptyCard {
-  return { kind: "empty", state, ...EMPTY_CARD_COPY[state], actions };
+function createCliMissingCard(): EmptyCard {
+  return {
+    kind: "empty",
+    state: "cli-missing",
+    rows: [
+      {
+        id: "cli-not-installed",
+        text: "CLI not installed",
+        emphasis: "warning",
+        iconTooltip: "Open Manage CLI to set it up",
+        actions: ["manage-cli"],
+      },
+      MANAGE_CLI_ROW,
+    ],
+    actions: ["manage-cli"],
+  };
+}
+
+function createNotReadYetCard(): EmptyCard {
+  return {
+    kind: "empty",
+    state: "not-read-yet",
+    rows: [
+      { id: "device", text: "Reading status…", emphasis: "secondary", iconTooltip: DEVICE_ICON_TOOLTIP, actions: [] },
+    ],
+    actions: [],
+  };
+}
+
+function createRefreshPodsStatusTurnedOffCard(): EmptyCard {
+  return {
+    kind: "empty",
+    state: "refresh-pods-status-turned-off",
+    rows: [
+      {
+        id: "refresh-pods-status-turned-off",
+        text: "Refresh Pods Status off",
+        emphasis: "warning",
+        iconTooltip: "Refresh Pods Status is turned off. Turn it on to show the status here",
+        actions: ["open-extension-settings"],
+      },
+      EXTENSION_SETTINGS_ROW,
+    ],
+    actions: ["open-extension-settings"],
+  };
+}
+
+/** The device row never names the device: the stored name may belong to another device. */
+function createConnectionCard(
+  connectionOutcome: ConnectionOutcome,
+  refreshPodsStatusOrSettingsAction: CardAction,
+): EmptyCard {
+  const { deviceRowText, bluetoothSettingsTooltip } = CONNECTION_CARD_ROWS[connectionOutcome];
+  return {
+    kind: "empty",
+    state: connectionOutcome,
+    rows: [
+      {
+        id: "device",
+        text: deviceRowText,
+        emphasis: "primary",
+        iconTooltip: DEVICE_ICON_TOOLTIP,
+        actions: ["open-bluetooth-settings", refreshPodsStatusOrSettingsAction],
+      },
+      {
+        id: "bluetooth-settings",
+        text: "Bluetooth Settings",
+        emphasis: "secondary",
+        iconTooltip: bluetoothSettingsTooltip,
+        actions: ["open-bluetooth-settings"],
+      },
+    ],
+    actions: [refreshPodsStatusOrSettingsAction, "open-bluetooth-settings"],
+  };
+}
+
+/** The warning row's tooltip follows R, because a click on the row runs R. */
+function createNoValueToShowCard(
+  deviceRowName: string | null,
+  refreshPodsStatusOrSettingsAction: CardAction,
+): EmptyCard {
+  const deviceRow = createDeviceRow(deviceRowName, refreshPodsStatusOrSettingsAction);
+  return {
+    kind: "empty",
+    state: "no-value-to-show",
+    rows: [
+      { id: "device", emphasis: "secondary", ...deviceRow },
+      {
+        id: "couldnt-read-status",
+        text: "Couldn't read status",
+        emphasis: "warning",
+        iconTooltip:
+          refreshPodsStatusOrSettingsAction === "open-extension-settings"
+            ? "Turn on Refresh Pods Status to try again"
+            : "Run Refresh Pods Status to try again",
+        actions: [refreshPodsStatusOrSettingsAction, "manage-cli"],
+      },
+      MANAGE_CLI_ROW,
+    ],
+    actions: [refreshPodsStatusOrSettingsAction, "manage-cli"],
+  };
 }
 
 type ConnectionOutcome = "not-connected" | "multiple-devices-connected";
@@ -268,18 +398,14 @@ function chooseEmptyCardBeforeRows(
   refreshPodsStatusOrSettingsAction: CardAction,
 ): EmptyCard | null {
   const { store, isRefreshPodsStatusTurnedOff, isCliInstalled } = inputs;
-  if (!isCliInstalled) return createEmptyCard("cli-missing", ["manage-cli"]);
+  if (!isCliInstalled) return createCliMissingCard();
 
   if (getLatestReadFinishedAtEpochMilliseconds(store) === null) {
-    return isRefreshPodsStatusTurnedOff
-      ? createEmptyCard("refresh-pods-status-turned-off", ["open-extension-settings"])
-      : createEmptyCard("not-read-yet", []);
+    return isRefreshPodsStatusTurnedOff ? createRefreshPodsStatusTurnedOffCard() : createNotReadYetCard();
   }
 
   const connectionOutcome = selectConnectionOutcome(store);
-  if (connectionOutcome !== null) {
-    return createEmptyCard(connectionOutcome, [refreshPodsStatusOrSettingsAction, "open-bluetooth-settings"]);
-  }
+  if (connectionOutcome !== null) return createConnectionCard(connectionOutcome, refreshPodsStatusOrSettingsAction);
   return null;
 }
 
@@ -299,7 +425,7 @@ export function mapConfirmedStateToCard(inputs: CardInputs): Card {
     deviceRowName,
   });
   if (featureRows.every((row) => row.text === NO_VALUE)) {
-    return createEmptyCard("no-value-to-show", [refreshPodsStatusOrSettingsAction, "manage-cli"]);
+    return createNoValueToShowCard(deviceRowName, refreshPodsStatusOrSettingsAction);
   }
   return {
     kind: "rows",
