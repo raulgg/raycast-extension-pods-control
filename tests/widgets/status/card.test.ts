@@ -1,19 +1,24 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { ConfirmedStateStore, FeatureRecord, ReadOutcome } from "@/confirmed-state/read";
 import type { ConversationAwarenessState, ListeningModes } from "@/features/types";
 import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
+// 2025-12-11 14:32:00 UTC
 const NOW_EPOCH_MILLISECONDS = 1_765_463_520_000;
 
 function secondsAgo(seconds: number): number {
   return NOW_EPOCH_MILLISECONDS - seconds * 1000;
 }
 
-function confirmedRecord<State>(state: State, readFinishedSecondsAgo: number): FeatureRecord<State> {
+function confirmedRecord<State>(
+  state: State,
+  readFinishedSecondsAgo: number,
+  deviceName: string | null = "AirPods Pro",
+): FeatureRecord<State> {
   return {
     lastConfirmed: { state, confirmedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo) },
     latestReadOutcome: null,
-    deviceName: "AirPods Pro",
+    deviceName,
     latestReadFinishedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo),
   };
 }
@@ -22,6 +27,7 @@ function unconfirmedRecord<State>(
   outcome: ReadOutcome,
   readFinishedSecondsAgo: number,
   lastConfirmedState: State | null = null,
+  deviceName: string | null = "AirPods Pro",
 ): FeatureRecord<State> {
   return {
     lastConfirmed:
@@ -29,7 +35,7 @@ function unconfirmedRecord<State>(
         ? null
         : { state: lastConfirmedState, confirmedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo + 300) },
     latestReadOutcome: outcome,
-    deviceName: "AirPods Pro",
+    deviceName,
     latestReadFinishedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo),
   };
 }
@@ -128,6 +134,20 @@ test.each([
     expected: { state: "no-value-to-show", actions: ["refresh-pods-status", "manage-cli"] },
   },
   {
+    name: "Listening Mode is not Supported and Conversation Awareness has no value",
+    givenStore: () => store(unconfirmedRecord("not-supported", 30), unconfirmedRecord("read-failed", 30)),
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: false,
+    expected: { state: "no-value-to-show", actions: ["refresh-pods-status", "manage-cli"] },
+  },
+  {
+    name: "neither feature is Supported",
+    givenStore: () => store(unconfirmedRecord("not-supported", 30), unconfirmedRecord("not-supported", 30)),
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: false,
+    expected: { state: "no-value-to-show", actions: ["refresh-pods-status", "manage-cli"] },
+  },
+  {
     name: "both reads failed with nothing confirmed before",
     givenStore: () => store(unconfirmedRecord("read-failed", 30), unconfirmedRecord("read-failed", 30)),
     isCliInstalled: true,
@@ -169,238 +189,367 @@ test.each([
     name: "both features were confirmed by their latest reads",
     givenStore: () => store(confirmedRecord("noise-cancellation", 30), confirmedRecord("on", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Noise Cancellation ●",
-        isStale: false,
+        text: "Noise Cancellation ●",
+        hasClock: false,
         actions: ["cycle-listening-mode", "refresh-pods-status"],
       },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "toggle-conversation-awareness", "refresh-pods-status"],
+    expectedCardActions: [
+      "cycle-listening-mode",
+      "toggle-conversation-awareness",
+      "refresh-pods-status",
+      "open-bluetooth-settings",
+    ],
   },
   {
     name: "Listening Mode's latest read failed after a confirmed state",
     givenStore: () => store(unconfirmedRecord("read-failed", 30, "transparency"), confirmedRecord("off", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: true,
+        text: "Transparency ○",
+        hasClock: true,
         actions: ["cycle-listening-mode", "refresh-pods-status"],
       },
       {
         id: "conversation-awareness",
-        value: "Off ○̸",
-        isStale: false,
+        text: "Off ○̸",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "toggle-conversation-awareness", "refresh-pods-status"],
+    expectedCardActions: [
+      "cycle-listening-mode",
+      "toggle-conversation-awareness",
+      "refresh-pods-status",
+      "open-bluetooth-settings",
+    ],
   },
   {
     name: "Listening Mode's latest read failed with nothing confirmed before",
     givenStore: () => store(unconfirmedRecord("read-failed", 30), confirmedRecord("on", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
-      { id: "listening-mode", value: "—", isStale: false, actions: ["refresh-pods-status"] },
+    expectedFeatureRows: [
+      { id: "listening-mode", text: "—", hasClock: false, actions: ["refresh-pods-status"] },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness"],
+    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness", "open-bluetooth-settings"],
+  },
+  {
+    name: "Listening Mode is Unavailable and Conversation Awareness was confirmed",
+    givenStore: () => store(unconfirmedRecord("unavailable", 30, "transparency"), confirmedRecord("on", 30)),
+    isRefreshPodsStatusTurnedOff: false,
+    expectedFeatureRows: [
+      { id: "listening-mode", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
+      {
+        id: "conversation-awareness",
+        text: "On ●",
+        hasClock: false,
+        actions: ["toggle-conversation-awareness", "refresh-pods-status"],
+      },
+    ],
+    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness", "open-bluetooth-settings"],
   },
   {
     name: "Conversation Awareness is Unavailable after a confirmed state",
     givenStore: () => store(confirmedRecord("adaptive", 30), unconfirmedRecord("unavailable", 30, "on")),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Adaptive ◑",
-        isStale: false,
+        text: "Adaptive ◑",
+        hasClock: false,
         actions: ["cycle-listening-mode", "refresh-pods-status"],
       },
-      { id: "conversation-awareness", value: "Unavailable", isStale: false, actions: ["refresh-pods-status"] },
+      { id: "conversation-awareness", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
     ],
-    expectedCardActions: ["cycle-listening-mode", "refresh-pods-status"],
+    expectedCardActions: ["cycle-listening-mode", "refresh-pods-status", "open-bluetooth-settings"],
   },
   {
     name: "both features are Unavailable",
     givenStore: () =>
       store(unconfirmedRecord("unavailable", 30, "transparency"), unconfirmedRecord("unavailable", 30, "on")),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
-      { id: "listening-mode", value: "Unavailable", isStale: false, actions: ["refresh-pods-status"] },
-      { id: "conversation-awareness", value: "Unavailable", isStale: false, actions: ["refresh-pods-status"] },
+    expectedFeatureRows: [
+      { id: "listening-mode", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
+      { id: "conversation-awareness", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
     ],
-    expectedCardActions: ["refresh-pods-status"],
+    expectedCardActions: ["refresh-pods-status", "open-bluetooth-settings"],
   },
   {
     name: "Conversation Awareness is not Supported",
     givenStore: () => store(confirmedRecord("transparency", 30), unconfirmedRecord("not-supported", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: false,
+        text: "Transparency ○",
+        hasClock: false,
         actions: ["cycle-listening-mode", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "refresh-pods-status"],
+    expectedCardActions: ["cycle-listening-mode", "refresh-pods-status", "open-bluetooth-settings"],
+  },
+  {
+    name: "Listening Mode is Unavailable and Conversation Awareness is not Supported",
+    givenStore: () => store(unconfirmedRecord("unavailable", 30), unconfirmedRecord("not-supported", 30)),
+    isRefreshPodsStatusTurnedOff: false,
+    expectedFeatureRows: [
+      { id: "listening-mode", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
+    ],
+    expectedCardActions: ["refresh-pods-status", "open-bluetooth-settings"],
   },
   {
     name: "Listening Mode is not Supported",
     givenStore: () => store(unconfirmedRecord("not-supported", 30), confirmedRecord("on", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
-      { id: "listening-mode", value: "Unavailable", isStale: false, actions: ["refresh-pods-status"] },
+    expectedFeatureRows: [
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness"],
+    expectedCardActions: ["toggle-conversation-awareness", "refresh-pods-status", "open-bluetooth-settings"],
+  },
+  {
+    name: "Listening Mode is not Supported and Conversation Awareness is Unavailable",
+    givenStore: () => store(unconfirmedRecord("not-supported", 30), unconfirmedRecord("unavailable", 30, "on")),
+    isRefreshPodsStatusTurnedOff: false,
+    expectedFeatureRows: [
+      { id: "conversation-awareness", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
+    ],
+    expectedCardActions: ["refresh-pods-status", "open-bluetooth-settings"],
   },
   {
     name: "Conversation Awareness was never read",
     givenStore: () => store(confirmedRecord("off", 30), null),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Off ○̸",
-        isStale: false,
+        text: "Off ○̸",
+        hasClock: false,
         actions: ["cycle-listening-mode", "refresh-pods-status"],
       },
-      { id: "conversation-awareness", value: "—", isStale: false, actions: ["refresh-pods-status"] },
+      { id: "conversation-awareness", text: "—", hasClock: false, actions: ["refresh-pods-status"] },
     ],
-    expectedCardActions: ["cycle-listening-mode", "refresh-pods-status"],
+    expectedCardActions: ["cycle-listening-mode", "refresh-pods-status", "open-bluetooth-settings"],
   },
   {
     name: "Not connected is older than the other feature's confirmed read",
     givenStore: () => store(unconfirmedRecord("not-connected", 60, "transparency"), confirmedRecord("on", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: true,
+        text: "Transparency ○",
+        hasClock: true,
         actions: ["cycle-listening-mode", "refresh-pods-status"],
       },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "toggle-conversation-awareness", "refresh-pods-status"],
+    expectedCardActions: [
+      "cycle-listening-mode",
+      "toggle-conversation-awareness",
+      "refresh-pods-status",
+      "open-bluetooth-settings",
+    ],
   },
   {
     name: "Multiple devices connected with nothing confirmed is older than the other feature's confirmed read",
     givenStore: () => store(unconfirmedRecord("multiple-devices-connected", 60), confirmedRecord("on", 30)),
     isRefreshPodsStatusTurnedOff: false,
-    expectedStats: [
-      { id: "listening-mode", value: "—", isStale: false, actions: ["refresh-pods-status"] },
+    expectedFeatureRows: [
+      { id: "listening-mode", text: "—", hasClock: false, actions: ["refresh-pods-status"] },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "refresh-pods-status"],
       },
     ],
-    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness"],
+    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness", "open-bluetooth-settings"],
   },
   {
     name: "Refresh Pods Status is turned off and the latest read finished 9.999 s ago",
     givenStore: () => store(confirmedRecord("transparency", 9.999), confirmedRecord("on", 9.999)),
     isRefreshPodsStatusTurnedOff: true,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: false,
+        text: "Transparency ○",
+        hasClock: false,
         actions: ["cycle-listening-mode", "open-extension-settings"],
       },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "open-extension-settings"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "toggle-conversation-awareness", "open-extension-settings"],
+    expectedCardActions: [
+      "cycle-listening-mode",
+      "toggle-conversation-awareness",
+      "open-extension-settings",
+      "open-bluetooth-settings",
+    ],
   },
   {
     name: "Refresh Pods Status is turned off and the latest read finished 10 s ago",
     givenStore: () => store(confirmedRecord("transparency", 10), confirmedRecord("on", 10)),
     isRefreshPodsStatusTurnedOff: true,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: true,
+        text: "Transparency ○",
+        hasClock: true,
         actions: ["cycle-listening-mode", "open-extension-settings"],
       },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: true,
+        text: "On ●",
+        hasClock: true,
         actions: ["toggle-conversation-awareness", "open-extension-settings"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "toggle-conversation-awareness", "open-extension-settings"],
+    expectedCardActions: [
+      "cycle-listening-mode",
+      "toggle-conversation-awareness",
+      "open-extension-settings",
+      "open-bluetooth-settings",
+    ],
   },
   {
     name: "Refresh Pods Status is turned off and only the other feature's read finished less than 10 s ago",
     givenStore: () => store(confirmedRecord("transparency", 60), confirmedRecord("on", 5)),
     isRefreshPodsStatusTurnedOff: true,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: false,
+        text: "Transparency ○",
+        hasClock: false,
         actions: ["cycle-listening-mode", "open-extension-settings"],
       },
       {
         id: "conversation-awareness",
-        value: "On ●",
-        isStale: false,
+        text: "On ●",
+        hasClock: false,
         actions: ["toggle-conversation-awareness", "open-extension-settings"],
       },
     ],
-    expectedCardActions: ["cycle-listening-mode", "toggle-conversation-awareness", "open-extension-settings"],
+    expectedCardActions: [
+      "cycle-listening-mode",
+      "toggle-conversation-awareness",
+      "open-extension-settings",
+      "open-bluetooth-settings",
+    ],
   },
   {
-    name: "Refresh Pods Status is turned off and a stat has no value",
+    name: "Refresh Pods Status is turned off and a feature row has no value",
     givenStore: () => store(confirmedRecord("transparency", 60), unconfirmedRecord("read-failed", 60)),
     isRefreshPodsStatusTurnedOff: true,
-    expectedStats: [
+    expectedFeatureRows: [
       {
         id: "listening-mode",
-        value: "Transparency ○",
-        isStale: true,
+        text: "Transparency ○",
+        hasClock: true,
         actions: ["cycle-listening-mode", "open-extension-settings"],
       },
-      { id: "conversation-awareness", value: "—", isStale: false, actions: ["open-extension-settings"] },
+      { id: "conversation-awareness", text: "—", hasClock: false, actions: ["open-extension-settings"] },
     ],
-    expectedCardActions: ["cycle-listening-mode", "open-extension-settings"],
+    expectedCardActions: ["cycle-listening-mode", "open-extension-settings", "open-bluetooth-settings"],
   },
-])("shows each stat when $name", ({ givenStore, isRefreshPodsStatusTurnedOff, expectedStats, expectedCardActions }) => {
+])(
+  "shows each feature row when $name",
+  ({ givenStore, isRefreshPodsStatusTurnedOff, expectedFeatureRows, expectedCardActions }) => {
+    // Given
+    const confirmedStateStore = givenStore();
+
+    // When
+    const card = mapConfirmedStateToCard({
+      store: confirmedStateStore,
+      isCliInstalled: true,
+      isRefreshPodsStatusTurnedOff,
+      nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
+    });
+
+    // Then
+    expect(card.kind).toBe("rows");
+    if (card.kind !== "rows") return;
+    expect(
+      card.featureRows.map(({ id, text, clockTooltip, actions }) => ({
+        id,
+        text,
+        hasClock: clockTooltip !== null,
+        actions,
+      })),
+    ).toEqual(expectedFeatureRows);
+    expect(card.actions).toEqual(expectedCardActions);
+  },
+);
+
+test.each([
+  {
+    name: "Listening Mode's read finished last",
+    givenStore: () =>
+      store(confirmedRecord("transparency", 10, "AirPods Pro"), confirmedRecord("on", 60, "Beats Fit Pro")),
+    expectedDeviceRowText: "AirPods Pro",
+  },
+  {
+    name: "Conversation Awareness's read finished last",
+    givenStore: () =>
+      store(confirmedRecord("transparency", 60, "AirPods Pro"), confirmedRecord("on", 10, "Beats Fit Pro")),
+    expectedDeviceRowText: "Beats Fit Pro",
+  },
+  {
+    name: "both reads finished at the same time",
+    givenStore: () =>
+      store(confirmedRecord("transparency", 30, "AirPods Pro"), confirmedRecord("on", 30, "Beats Fit Pro")),
+    expectedDeviceRowText: "AirPods Pro",
+  },
+  {
+    name: "the newer read has no device name",
+    givenStore: () => store(confirmedRecord("transparency", 60, "AirPods Pro"), confirmedRecord("on", 10, null)),
+    expectedDeviceRowText: "AirPods Pro",
+  },
+  {
+    name: "only one feature has been read",
+    givenStore: () => store(null, confirmedRecord("on", 30, "Beats Fit Pro")),
+    expectedDeviceRowText: "Beats Fit Pro",
+  },
+  {
+    name: "neither read has a device name",
+    givenStore: () =>
+      store(
+        unconfirmedRecord<ListeningModes>("unavailable", 30, null, null),
+        unconfirmedRecord<ConversationAwarenessState>("read-failed", 30, "on", null),
+      ),
+    expectedDeviceRowText: "Unknown device",
+  },
+])("names the device in the device row when $name", ({ givenStore, expectedDeviceRowText }) => {
   // Given
   const confirmedStateStore = givenStore();
 
@@ -408,22 +557,72 @@ test.each([
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
-    isRefreshPodsStatusTurnedOff,
+    isRefreshPodsStatusTurnedOff: false,
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
   // Then
-  expect(card.kind).toBe("stats");
-  if (card.kind !== "stats") return;
-  expect(card.stats.map(({ id, value, isStale, actions }) => ({ id, value, isStale, actions }))).toEqual(expectedStats);
-  expect(card.actions).toEqual(expectedCardActions);
+  expect(card.kind === "rows" ? card.deviceRow.text : card).toBe(expectedDeviceRowText);
 });
 
-test("gives each stat a title and leaves the tooltip out when no device name is known", () => {
+test.each([
+  {
+    name: "a device name",
+    deviceName: "AirPods Pro",
+    isRefreshPodsStatusTurnedOff: false,
+    expected: { text: "AirPods Pro", actions: ["open-bluetooth-settings", "refresh-pods-status"] },
+  },
+  {
+    name: "Unknown device",
+    deviceName: null,
+    isRefreshPodsStatusTurnedOff: false,
+    expected: { text: "Unknown device", actions: ["open-bluetooth-settings", "refresh-pods-status"] },
+  },
+  {
+    name: "a device name while Refresh Pods Status is turned off",
+    deviceName: "AirPods Pro",
+    isRefreshPodsStatusTurnedOff: true,
+    expected: { text: "AirPods Pro", actions: ["open-bluetooth-settings", "open-extension-settings"] },
+  },
+])("the device row showing $name offers Open Bluetooth Settings first", (scenario) => {
   // Given
   const confirmedStateStore = store(
-    { ...confirmedRecord<ListeningModes>("transparency", 30), deviceName: null },
-    { ...confirmedRecord<ConversationAwarenessState>("on", 30), deviceName: null },
+    confirmedRecord("transparency", 60, scenario.deviceName),
+    confirmedRecord("on", 60, scenario.deviceName),
+  );
+
+  // When
+  const card = mapConfirmedStateToCard({
+    store: confirmedStateStore,
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: scenario.isRefreshPodsStatusTurnedOff,
+    nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
+  });
+
+  // Then
+  expect(card.kind === "rows" ? { text: card.deviceRow.text, actions: card.deviceRow.actions } : card).toEqual(
+    scenario.expected,
+  );
+});
+
+test("the clock's tooltip gives the time the value was confirmed", () => {
+  // Given
+  const formatLocaleTime = Date.prototype.toLocaleTimeString;
+  vi.spyOn(Date.prototype, "toLocaleTimeString").mockImplementation(function (
+    this: Date,
+    _locales?: Intl.LocalesArgument,
+    options?: Intl.DateTimeFormatOptions,
+  ) {
+    return formatLocaleTime.call(this, "en-GB", { ...options, timeZone: "UTC" });
+  });
+  const confirmedStateStore = store(
+    {
+      lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: secondsAgo(300) },
+      latestReadOutcome: "read-failed",
+      deviceName: "AirPods Pro",
+      latestReadFinishedAtEpochMilliseconds: secondsAgo(30),
+    },
+    confirmedRecord("on", 30),
   );
 
   // When
@@ -435,8 +634,7 @@ test("gives each stat a title and leaves the tooltip out when no device name is 
   });
 
   // Then
-  expect(card.kind === "stats" ? card.stats.map(({ title, tooltip }) => ({ title, tooltip })) : card).toEqual([
-    { title: "Listening Mode", tooltip: null },
-    { title: "Conversation Awareness", tooltip: null },
-  ]);
+  expect(card.kind === "rows" ? card.featureRows[0]?.clockTooltip : card).toBe(
+    "Confirmed at 14:27 · Couldn't read the latest state",
+  );
 });

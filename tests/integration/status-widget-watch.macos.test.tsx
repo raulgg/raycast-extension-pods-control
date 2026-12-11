@@ -21,24 +21,24 @@ function createWidgetView() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  function statValues() {
+  function rowTexts() {
     return Array.from(
-      container.querySelectorAll('[data-testid="widget-stats-item-value"]'),
+      container.querySelectorAll('[data-testid="widget-list-item-subtitle"]'),
       (element) => element.textContent,
     );
   }
   return {
-    statValues,
+    rowTexts,
     async render() {
       await act(async () => root.render(<PodsStatusWidget />));
     },
-    /** Lets real `fs.watch` events reach the view until it shows the expected values or the timeout passes. */
-    async waitForStatValues(expectedValues: string[]) {
+    /** Lets real `fs.watch` events reach the view until it shows the expected row texts or the timeout passes. */
+    async waitForRowTexts(expectedRowTexts: string[]) {
       const deadline = Date.now() + WATCH_EVENT_TIMEOUT_MILLISECONDS;
-      while (Date.now() < deadline && JSON.stringify(statValues()) !== JSON.stringify(expectedValues)) {
+      while (Date.now() < deadline && JSON.stringify(rowTexts()) !== JSON.stringify(expectedRowTexts)) {
         await act(() => new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MILLISECONDS)));
       }
-      return statValues();
+      return rowTexts();
     },
     [Symbol.dispose]: () => {
       act(() => root.unmount());
@@ -65,7 +65,7 @@ test.skipIf(process.platform !== "darwin")(
     await view.render();
 
     // Then
-    expect(view.statValues()).toEqual(["Transparency ○", "On ●"]);
+    expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 
     // When
     recordFeatureReads({
@@ -73,6 +73,10 @@ test.skipIf(process.platform !== "darwin")(
     });
 
     // Then
-    expect(await view.waitForStatValues(["Noise Cancellation ●", "On ●"])).toEqual(["Noise Cancellation ●", "On ●"]);
+    expect(await view.waitForRowTexts(["AirPods Pro", "Noise Cancellation ●", "On ●"])).toEqual([
+      "AirPods Pro",
+      "Noise Cancellation ●",
+      "On ●",
+    ]);
   },
 );

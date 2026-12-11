@@ -1,5 +1,5 @@
 import { mkdirSync, watch } from "fs";
-import { Action, ActionPanel, environment, openExtensionPreferences, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, environment, Icon, openExtensionPreferences, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { isCliInstalled } from "../../cli/discovery";
 import {
@@ -7,7 +7,7 @@ import {
   readConfirmedStateStore,
   type ConfirmedStateStore,
 } from "../../confirmed-state/read";
-import { mapConfirmedStateToCard, type CardAction } from "./card";
+import { mapConfirmedStateToCard, type CardAction, type FeatureRowId } from "./card";
 import {
   COMMAND_ACTION_LAUNCHES,
   launchCommandFromAction,
@@ -24,6 +24,11 @@ const CARD_ACTION_TITLES: Record<CardAction, string> = {
   "open-bluetooth-settings": "Open Bluetooth Settings",
 };
 
+const FEATURE_ROW_ICONS: Record<FeatureRowId, Icon> = {
+  "listening-mode": Icon.Waveform,
+  "conversation-awareness": Icon.SpeechBubble,
+};
+
 async function runCardAction(action: CardAction): Promise<void> {
   switch (action) {
     case "open-extension-settings":
@@ -35,6 +40,15 @@ async function runCardAction(action: CardAction): Promise<void> {
     default:
       await launchCommandFromAction(action);
   }
+}
+
+function createRowIcon(source: Icon, tooltip: string) {
+  return { value: { source, tintColor: Color.SecondaryText }, tooltip };
+}
+
+function createClockAccessories(clockTooltip: string | null) {
+  if (clockTooltip === null) return undefined;
+  return [{ icon: { source: Icon.Clock, tintColor: Color.SecondaryText }, tooltip: clockTooltip }];
 }
 
 function renderActionPanel(actions: CardAction[]) {
@@ -95,23 +109,35 @@ export default function PodsStatusWidget() {
     nowEpochMilliseconds: Date.now(),
   });
 
+  // Every row's title is empty and its text is in the subtitle, so the device name and the values start in
+  // one column: Raycast keeps the title-to-subtitle spacing even for an empty title.
   return (
-    <Widget.Stats isLoading={false} actions={renderActionPanel(card.actions)}>
+    <Widget.List layout="rows" isLoading={false} actions={renderActionPanel(card.actions)}>
       {card.kind === "empty" ? (
         <Widget.EmptyState title={card.title} subtitle={card.subtitle ?? undefined} />
       ) : (
-        card.stats.map((stat) => (
-          <Widget.Stats.Item
-            key={stat.id}
-            id={stat.id}
-            title={stat.title}
-            value={stat.value}
-            isStale={stat.isStale}
-            tooltip={stat.tooltip ?? undefined}
-            actions={renderActionPanel(stat.actions)}
-          />
-        ))
+        [
+          <Widget.List.Item
+            key="device"
+            id="device"
+            title=""
+            subtitle={{ value: card.deviceRow.text, color: Color.SecondaryText }}
+            icon={createRowIcon(Icon.Airpods, card.deviceRow.iconTooltip)}
+            actions={renderActionPanel(card.deviceRow.actions)}
+          />,
+          ...card.featureRows.map((row) => (
+            <Widget.List.Item
+              key={row.id}
+              id={row.id}
+              title=""
+              subtitle={{ value: row.text, color: Color.PrimaryText }}
+              icon={createRowIcon(FEATURE_ROW_ICONS[row.id], row.iconTooltip)}
+              accessories={createClockAccessories(row.clockTooltip)}
+              actions={renderActionPanel(row.actions)}
+            />
+          )),
+        ]
       )}
-    </Widget.Stats>
+    </Widget.List>
   );
 }

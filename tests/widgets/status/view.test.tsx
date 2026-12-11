@@ -84,12 +84,21 @@ function createWidgetView() {
       await act(async () => root.render(<PodsStatusWidget />));
     },
     isLoading() {
-      return container.querySelector('[data-testid="widget-stats"]')?.getAttribute("data-loading");
+      return container.querySelector('[data-testid="widget-list"]')?.getAttribute("data-loading");
     },
-    statValues() {
+    layout() {
+      return container.querySelector('[data-testid="widget-list"]')?.getAttribute("data-layout");
+    },
+    rowTexts() {
       return Array.from(
-        container.querySelectorAll('[data-testid="widget-stats-item-value"]'),
+        container.querySelectorAll('[data-testid="widget-list-item-subtitle"]'),
         (element) => element.textContent,
+      );
+    },
+    rowClockCounts() {
+      return Array.from(
+        container.querySelectorAll('[data-testid="widget-list-item"]'),
+        (row) => row.querySelectorAll('[data-testid="widget-list-item-accessory"]').length,
       );
     },
     hasEmptyState() {
@@ -97,13 +106,13 @@ function createWidgetView() {
     },
     cardActions() {
       return Array.from(
-        container.querySelectorAll('[data-testid="widget-stats-actions"] [data-action-title]'),
+        container.querySelectorAll('[data-testid="widget-list-actions"] [data-action-title]'),
         (element) => element.getAttribute("data-action-title"),
       );
     },
     async clickCardAction(title: string) {
       const button = container.querySelector<HTMLButtonElement>(
-        `[data-testid="widget-stats-actions"] [data-action-title="${title}"]`,
+        `[data-testid="widget-list-actions"] [data-action-title="${title}"]`,
       );
       expect(button).not.toBeNull();
       await act(async () => button?.click());
@@ -123,9 +132,9 @@ test("shows the store on its first render with isLoading false, then launches Re
   vi.mocked(isCliInstalled).mockReturnValue(true);
   using view = createWidgetView();
   const launch = deferred<void>();
-  const statValuesAtLaunch: Array<Array<string | null>> = [];
+  const rowTextsAtLaunch: Array<Array<string | null>> = [];
   vi.mocked(launchCommand).mockImplementation(() => {
-    statValuesAtLaunch.push(view.statValues());
+    rowTextsAtLaunch.push(view.rowTexts());
     return launch.promise;
   });
 
@@ -134,15 +143,16 @@ test("shows the store on its first render with isLoading false, then launches Re
 
   // Then
   expect(view.isLoading()).toBe("false");
-  expect(view.statValues()).toEqual(["Transparency ○", "On ●"]);
+  expect(view.layout()).toBe("rows");
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
-  expect(statValuesAtLaunch).toEqual([["Transparency ○", "On ●"]]);
+  expect(rowTextsAtLaunch).toEqual([["AirPods Pro", "Transparency ○", "On ●"]]);
 
   // When
   await act(async () => launch.resolve());
 
   // Then
-  expect(view.statValues()).toEqual(["Transparency ○", "On ●"]);
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 });
 
 test("re-reads the store when a watch event names its file, and not for another file", async () => {
@@ -161,13 +171,13 @@ test("re-reads the store when a watch event names its file, and not for another 
 
   // Then
   expect(vi.mocked(watch).mock.calls[0]?.[0]).toBe(support.path);
-  expect(view.statValues()).toEqual(["Transparency ○", "On ●"]);
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 
   // When
   await folderWatch.emit("confirmed-state.json");
 
   // Then
-  expect(view.statValues()).toEqual(["Noise Cancellation ●", "Off ○̸"]);
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "Off ○̸"]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 });
 
@@ -184,7 +194,7 @@ test("shows a store written between the first render's read and the start of the
   await view.render();
 
   // Then
-  expect(view.statValues()).toEqual(["Noise Cancellation ●", "Off ○̸"]);
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "Off ○̸"]);
 });
 
 test("closes the folder watch when the widget refresh ends", async () => {
@@ -204,7 +214,7 @@ test("closes the folder watch when the widget refresh ends", async () => {
   expect(folderWatch.close).toHaveBeenCalledTimes(1);
 });
 
-test("offers Open Extension Settings after this widget refresh finds Refresh Pods Status turned off", async () => {
+test("offers Open Extension Settings and shows the clock on each feature row after this widget refresh finds Refresh Pods Status turned off", async () => {
   // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
@@ -224,7 +234,9 @@ test("offers Open Extension Settings after this widget refresh finds Refresh Pod
     "Cycle Listening Mode",
     "Toggle Conversation Awareness",
     "Open Extension Settings",
+    "Open Bluetooth Settings",
   ]);
+  expect(view.rowClockCounts()).toEqual([0, 1, 1]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 
   // When
@@ -267,7 +279,8 @@ test("shows an empty card offering Manage CLI when the CLI is missing", async ()
   await view.render();
 
   // Then
+  expect(view.layout()).toBe("rows");
   expect(view.hasEmptyState()).toBe(true);
-  expect(view.statValues()).toEqual([]);
+  expect(view.rowTexts()).toEqual([]);
   expect(view.cardActions()).toEqual(["Manage CLI"]);
 });

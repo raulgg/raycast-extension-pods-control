@@ -25,24 +25,33 @@ export interface EmptyCard {
   actions: CardAction[];
 }
 
-export type StatId = "listening-mode" | "conversation-awareness";
-
-export interface Stat {
-  id: StatId;
-  title: string;
-  value: string;
-  isStale: boolean;
-  tooltip: string | null;
+export interface DeviceRow {
+  /** The chosen device name, or "Unknown device". */
+  text: string;
+  iconTooltip: string;
   actions: CardAction[];
 }
 
-export interface StatsCard {
-  kind: "stats";
-  stats: Stat[];
+export type FeatureRowId = "listening-mode" | "conversation-awareness";
+
+export interface FeatureRow {
+  id: FeatureRowId;
+  /** The value, "Unavailable", or "—". */
+  text: string;
+  iconTooltip: string;
+  /** Present only when the value may be out of date, which shows the clock. */
+  clockTooltip: string | null;
   actions: CardAction[];
 }
 
-export type Card = EmptyCard | StatsCard;
+export interface RowsCard {
+  kind: "rows";
+  deviceRow: DeviceRow;
+  featureRows: FeatureRow[];
+  actions: CardAction[];
+}
+
+export type Card = EmptyCard | RowsCard;
 
 export interface CardInputs {
   store: ConfirmedStateStore;
@@ -54,6 +63,8 @@ export interface CardInputs {
 
 const NO_VALUE = "—";
 const UNAVAILABLE_VALUE = "Unavailable";
+const UNKNOWN_DEVICE_TEXT = "Unknown device";
+const DEVICE_ICON_TOOLTIP = "Device";
 const REFRESH_PODS_STATUS_TURNED_OFF_REASON = "Refresh Pods Status is turned off";
 const READ_FAILED_REASON = "Couldn't read the latest state";
 
@@ -72,41 +83,40 @@ const EMPTY_CARD_COPY: Record<EmptyCardState, { title: string; subtitle: string 
   "no-value-to-show": { title: "Couldn't read status", subtitle: null },
 };
 
-interface StatContext {
+interface FeatureRowContext {
   refreshOrSettingsAction: CardAction;
   /** Whether Refresh Pods Status is turned off and the latest read finished 10 s ago or more. */
   isOutdatedWhileRefreshPodsStatusIsTurnedOff: boolean;
+  /** The device row's name, or null when it shows "Unknown device". */
+  deviceRowName: string | null;
 }
 
-interface FeatureStatDefinition<State> {
-  id: StatId;
-  title: string;
+interface FeatureRowDefinition<State> {
+  id: FeatureRowId;
+  featureName: string;
   controlCommandAction: CardAction;
   formatValue: (state: State) => string;
-  isLeftOutWhenNotSupported: boolean;
-  unavailableTooltip: (deviceName: string | null) => string | null;
+  createUnavailableIconTooltip: (deviceRowName: string | null) => string;
 }
 
-const LISTENING_MODE_STAT = {
+const LISTENING_MODE_ROW = {
   id: "listening-mode",
-  title: "Listening Mode",
+  featureName: "Listening Mode",
   controlCommandAction: "cycle-listening-mode",
   formatValue: listeningModeSubtitle,
-  isLeftOutWhenNotSupported: false,
-  unavailableTooltip: (deviceName) => deviceName,
-} as const satisfies FeatureStatDefinition<ListeningModes>;
+  createUnavailableIconTooltip: () => "Listening Mode is Unavailable.",
+} as const satisfies FeatureRowDefinition<ListeningModes>;
 
-const CONVERSATION_AWARENESS_STAT = {
+const CONVERSATION_AWARENESS_ROW = {
   id: "conversation-awareness",
-  title: "Conversation Awareness",
+  featureName: "Conversation Awareness",
   controlCommandAction: "toggle-conversation-awareness",
   formatValue: conversationAwarenessSubtitle,
-  isLeftOutWhenNotSupported: true,
-  unavailableTooltip: (deviceName) =>
-    `Conversation Awareness is Unavailable while ${deviceName ?? "the device"} isn't the audio output.`,
-} as const satisfies FeatureStatDefinition<ConversationAwarenessState>;
+  createUnavailableIconTooltip: (deviceRowName) =>
+    `Conversation Awareness is Unavailable while ${deviceRowName ?? "the device"} isn't the audio output.`,
+} as const satisfies FeatureRowDefinition<ConversationAwarenessState>;
 
-/** The R action: Refresh Pods Status, or Open Extension Settings when this widget refresh found it turned off. */
+/** R: Refresh Pods Status, or Open Extension Settings when this widget refresh found it turned off. */
 function selectRefreshOrSettingsAction(isRefreshPodsStatusTurnedOff: boolean): CardAction {
   return isRefreshPodsStatusTurnedOff ? "open-extension-settings" : "refresh-pods-status";
 }
@@ -151,95 +161,110 @@ function selectConnectionOutcome(store: ConfirmedStateStore): ConnectionOutcome 
   return candidates[0]?.outcome ?? null;
 }
 
+/**
+ * The device name from the feature record whose latest read finished last, the listening mode's when both
+ * finished together, or the other record's when that one has none. A control command writes only its own
+ * feature's record, so the two can name different devices until the next status refresh.
+ */
+function chooseDeviceName({ listeningMode, conversationAwareness }: ConfirmedStateStore): string | null {
+  if (listeningMode === null || conversationAwareness === null) {
+    return listeningMode?.deviceName ?? conversationAwareness?.deviceName ?? null;
+  }
+  const [newerRecord, olderRecord] =
+    conversationAwareness.latestReadFinishedAtEpochMilliseconds > listeningMode.latestReadFinishedAtEpochMilliseconds
+      ? [conversationAwareness, listeningMode]
+      : [listeningMode, conversationAwareness];
+  return newerRecord.deviceName ?? olderRecord.deviceName;
+}
+
+function createDeviceRow(deviceRowName: string | null, refreshOrSettingsAction: CardAction): DeviceRow {
+  return {
+    text: deviceRowName ?? UNKNOWN_DEVICE_TEXT,
+    iconTooltip: DEVICE_ICON_TOOLTIP,
+    actions: ["open-bluetooth-settings", refreshOrSettingsAction],
+  };
+}
+
 function formatClockTime(epochMilliseconds: number): string {
   return new Date(epochMilliseconds).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-function joinTooltipParts(parts: Array<string | null>): string | null {
-  const shownParts = parts.filter((part): part is string => part !== null);
-  return shownParts.length > 0 ? shownParts.join(" · ") : null;
+function createClockTooltip(confirmedAtEpochMilliseconds: number, reason: string): string {
+  return `Confirmed at ${formatClockTime(confirmedAtEpochMilliseconds)} · ${reason}`;
 }
 
-function createStaleTooltip(deviceName: string | null, confirmedAtEpochMilliseconds: number, reason: string) {
-  return joinTooltipParts([deviceName, `Confirmed at ${formatClockTime(confirmedAtEpochMilliseconds)}`, reason]);
-}
-
-function mapFeatureToStat<State>(
-  definition: FeatureStatDefinition<State>,
+/** The feature's row, or null when the feature isn't Supported and its row is left out. */
+function createFeatureRow<State>(
+  definition: FeatureRowDefinition<State>,
   record: FeatureRecord<State> | null,
-  context: StatContext,
-): Stat | null {
-  const { refreshOrSettingsAction } = context;
-  const createStatWithoutControlCommand = (value: string, tooltip: string | null): Stat => ({
+  context: FeatureRowContext,
+): FeatureRow | null {
+  const createRowOfferingOnlyRefreshOrSettings = (text: string, iconTooltip: string): FeatureRow => ({
     id: definition.id,
-    title: definition.title,
-    value,
-    isStale: false,
-    tooltip,
-    actions: [refreshOrSettingsAction],
+    text,
+    iconTooltip,
+    clockTooltip: null,
+    actions: [context.refreshOrSettingsAction],
   });
 
-  if (record === null) return createStatWithoutControlCommand(NO_VALUE, null);
+  if (record === null) return createRowOfferingOnlyRefreshOrSettings(NO_VALUE, definition.featureName);
 
-  const { deviceName, lastConfirmed, latestReadOutcome } = record;
+  const { lastConfirmed, latestReadOutcome } = record;
+  if (latestReadOutcome === "not-supported") return null;
   if (latestReadOutcome === "unavailable") {
-    return createStatWithoutControlCommand(UNAVAILABLE_VALUE, definition.unavailableTooltip(deviceName));
+    return createRowOfferingOnlyRefreshOrSettings(
+      UNAVAILABLE_VALUE,
+      definition.createUnavailableIconTooltip(context.deviceRowName),
+    );
   }
-  if (latestReadOutcome === "not-supported") {
-    return definition.isLeftOutWhenNotSupported ? null : createStatWithoutControlCommand(UNAVAILABLE_VALUE, deviceName);
-  }
-  if (lastConfirmed === null) return createStatWithoutControlCommand(NO_VALUE, deviceName);
+  if (lastConfirmed === null) return createRowOfferingOnlyRefreshOrSettings(NO_VALUE, definition.featureName);
 
-  // A Not connected or Multiple devices connected outcome that reaches a stat is older than a confirmed read of
+  // A Not connected or Multiple devices connected outcome that reaches a row is older than a confirmed read of
   // the other feature (it would have emptied the card otherwise), so it shows as a failed read.
   const hasLatestReadFailed = latestReadOutcome !== null;
-  const isStale = hasLatestReadFailed || context.isOutdatedWhileRefreshPodsStatusIsTurnedOff;
-  const staleReason = context.isOutdatedWhileRefreshPodsStatusIsTurnedOff
+  const isPossiblyOutOfDate = hasLatestReadFailed || context.isOutdatedWhileRefreshPodsStatusIsTurnedOff;
+  const outOfDateReason = context.isOutdatedWhileRefreshPodsStatusIsTurnedOff
     ? REFRESH_PODS_STATUS_TURNED_OFF_REASON
     : READ_FAILED_REASON;
   return {
     id: definition.id,
-    title: definition.title,
-    value: definition.formatValue(lastConfirmed.state),
-    isStale,
-    tooltip: isStale
-      ? createStaleTooltip(deviceName, lastConfirmed.confirmedAtEpochMilliseconds, staleReason)
-      : deviceName,
-    actions: [definition.controlCommandAction, refreshOrSettingsAction],
+    text: definition.formatValue(lastConfirmed.state),
+    iconTooltip: definition.featureName,
+    clockTooltip: isPossiblyOutOfDate
+      ? createClockTooltip(lastConfirmed.confirmedAtEpochMilliseconds, outOfDateReason)
+      : null,
+    actions: [definition.controlCommandAction, context.refreshOrSettingsAction],
   };
+}
+
+function createFeatureRows(store: ConfirmedStateStore, context: FeatureRowContext): FeatureRow[] {
+  return [
+    createFeatureRow(LISTENING_MODE_ROW, store.listeningMode, context),
+    createFeatureRow(CONVERSATION_AWARENESS_ROW, store.conversationAwareness, context),
+  ].filter((row): row is FeatureRow => row !== null);
 }
 
 /**
- * The card's actions: the Listening Mode stat's first action (the primary action), then Toggle
- * Conversation Awareness when that stat can be changed, then R unless it's already first.
+ * The card's actions: the first feature row's first action (the primary action, run on Enter), Toggle
+ * Conversation Awareness when that row can be changed, R unless it's already there, then Open Bluetooth
+ * Settings. The card's panel holds every action, so ⌘K on the card reaches each one.
  */
-function orderCardActions(stats: Stat[], refreshOrSettingsAction: CardAction): CardAction[] {
-  const [listeningModeStat, conversationAwarenessStat] = stats;
-  const cardActions = [listeningModeStat.actions[0]];
-  if (conversationAwarenessStat?.actions.includes("toggle-conversation-awareness")) {
+function orderCardActions(featureRows: FeatureRow[], refreshOrSettingsAction: CardAction): CardAction[] {
+  const cardActions: CardAction[] = [featureRows[0].actions[0]];
+  const canToggleConversationAwareness = featureRows.some((row) =>
+    row.actions.includes("toggle-conversation-awareness"),
+  );
+  if (canToggleConversationAwareness && !cardActions.includes("toggle-conversation-awareness")) {
     cardActions.push("toggle-conversation-awareness");
   }
   if (!cardActions.includes(refreshOrSettingsAction)) cardActions.push(refreshOrSettingsAction);
+  cardActions.push("open-bluetooth-settings");
   return cardActions;
 }
 
-function mapStoreToStats({ store, isRefreshPodsStatusTurnedOff, nowEpochMilliseconds }: CardInputs): Stat[] {
-  const context: StatContext = {
-    refreshOrSettingsAction: selectRefreshOrSettingsAction(isRefreshPodsStatusTurnedOff),
-    isOutdatedWhileRefreshPodsStatusIsTurnedOff:
-      isRefreshPodsStatusTurnedOff && !hasLatestReadFinishedRecently(store, nowEpochMilliseconds),
-  };
-  return [
-    mapFeatureToStat(LISTENING_MODE_STAT, store.listeningMode, context),
-    mapFeatureToStat(CONVERSATION_AWARENESS_STAT, store.conversationAwareness, context),
-  ].filter((stat): stat is Stat => stat !== null);
-}
-
-/** Map the last confirmed state to what the Pods Status widget's card shows. */
-export function mapConfirmedStateToCard(inputs: CardInputs): Card {
+/** Choose the empty card for a store that has no rows to show, or null when the card shows rows. */
+function chooseEmptyCardBeforeRows(inputs: CardInputs, refreshOrSettingsAction: CardAction): EmptyCard | null {
   const { store, isRefreshPodsStatusTurnedOff, isCliInstalled } = inputs;
-  const refreshOrSettingsAction = selectRefreshOrSettingsAction(isRefreshPodsStatusTurnedOff);
-
   if (!isCliInstalled) return createEmptyCard("cli-missing", ["manage-cli"]);
 
   if (getLatestReadFinishedAtEpochMilliseconds(store) === null) {
@@ -252,10 +277,31 @@ export function mapConfirmedStateToCard(inputs: CardInputs): Card {
   if (connectionOutcome !== null) {
     return createEmptyCard(connectionOutcome, [refreshOrSettingsAction, "open-bluetooth-settings"]);
   }
+  return null;
+}
 
-  const stats = mapStoreToStats(inputs);
-  if (stats.every((stat) => stat.value === NO_VALUE)) {
+/** Map the last confirmed state to what the Pods Status widget's card shows. */
+export function mapConfirmedStateToCard(inputs: CardInputs): Card {
+  const { store, isRefreshPodsStatusTurnedOff, nowEpochMilliseconds } = inputs;
+  const refreshOrSettingsAction = selectRefreshOrSettingsAction(isRefreshPodsStatusTurnedOff);
+
+  const emptyCard = chooseEmptyCardBeforeRows(inputs, refreshOrSettingsAction);
+  if (emptyCard !== null) return emptyCard;
+
+  const deviceRowName = chooseDeviceName(store);
+  const featureRows = createFeatureRows(store, {
+    refreshOrSettingsAction,
+    isOutdatedWhileRefreshPodsStatusIsTurnedOff:
+      isRefreshPodsStatusTurnedOff && !hasLatestReadFinishedRecently(store, nowEpochMilliseconds),
+    deviceRowName,
+  });
+  if (featureRows.every((row) => row.text === NO_VALUE)) {
     return createEmptyCard("no-value-to-show", [refreshOrSettingsAction, "manage-cli"]);
   }
-  return { kind: "stats", stats, actions: orderCardActions(stats, refreshOrSettingsAction) };
+  return {
+    kind: "rows",
+    deviceRow: createDeviceRow(deviceRowName, refreshOrSettingsAction),
+    featureRows,
+    actions: orderCardActions(featureRows, refreshOrSettingsAction),
+  };
 }
