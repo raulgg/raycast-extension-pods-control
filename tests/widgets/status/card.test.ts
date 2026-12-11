@@ -610,10 +610,10 @@ test("the clock's tooltip gives the time the value was confirmed", () => {
   const formatLocaleTime = Date.prototype.toLocaleTimeString;
   vi.spyOn(Date.prototype, "toLocaleTimeString").mockImplementation(function (
     this: Date,
-    _locales?: Intl.LocalesArgument,
+    locales?: Intl.LocalesArgument,
     options?: Intl.DateTimeFormatOptions,
   ) {
-    return formatLocaleTime.call(this, "en-GB", { ...options, timeZone: "UTC" });
+    return formatLocaleTime.call(this, locales ?? "en-GB", { ...options, timeZone: "UTC" });
   });
   const confirmedStateStore = store(
     {
