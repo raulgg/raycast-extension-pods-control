@@ -1,12 +1,10 @@
 import { Clipboard, launchCommand, LaunchType, showToast, Toast, updateCommandMetadata } from "@raycast/api";
 import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
-import { deferred } from "../fixtures/deferred";
 import { createSupportDirectory } from "../fixtures/support-directory";
-import type { ConfirmedRead, ListeningModes } from "@/features/types";
 import * as PodsControlCli from "@/cli/client";
 import { CliError } from "@/cli/errors";
-import { readConfirmedStateStore } from "@/confirmed-state/read";
+import { readConfirmedStateStore, type ConfirmedStateStore } from "@/confirmed-state/read";
 import { refreshStatus, resetStatusSubtitles, runStatusRefresh } from "@/status/refresh";
 import * as Coordination from "@/subtitles/coordination";
 
@@ -595,28 +593,29 @@ test.skipIf(process.platform !== "darwin")("still reports subtitle dispatch fail
 });
 
 test.skipIf(process.platform !== "darwin")(
-  "records the last confirmed state before a queued operation takes the lock",
+  "records the last confirmed state before the status refresh releases the lock",
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    const listeningModeRead = deferred<ConfirmedRead<ListeningModes>>();
-    vi.mocked(PodsControlCli.getListeningMode).mockReturnValue(listeningModeRead.promise);
+    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({
+      state: "noise-cancellation",
+      deviceName: "AirPods Pro",
+    });
     vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "on", deviceName: "AirPods Pro" });
-    const refreshPromise = refreshStatus();
-    await vi.waitFor(() => expect(PodsControlCli.getListeningMode).toHaveBeenCalledOnce());
+    let storeWhileLocked: ConfirmedStateStore | undefined;
+    // The status refresh dispatches the subtitle refreshes while it still holds the lock.
+    mockLaunchCommand.mockImplementation(async ({ name }) => {
+      if (name === "cycle-listening-mode") storeWhileLocked = readConfirmedStateStore();
+    });
     // When
-    const queuedStorePromise = Coordination.withSubtitleOperation("listening-mode", async () =>
-      readConfirmedStateStore(),
-    );
-    listeningModeRead.resolve({ state: "noise-cancellation", deviceName: "AirPods Pro" });
-    const [, queuedStore] = await Promise.all([refreshPromise, queuedStorePromise]);
+    await refreshStatus();
     // Then
-    expect(queuedStore.listeningMode).toMatchObject({
+    expect(storeWhileLocked?.listeningMode).toMatchObject({
       lastConfirmed: { state: "noise-cancellation" },
       latestReadOutcome: null,
       deviceName: "AirPods Pro",
     });
-    expect(queuedStore.conversationAwareness).toMatchObject({
+    expect(storeWhileLocked?.conversationAwareness).toMatchObject({
       lastConfirmed: { state: "on" },
       latestReadOutcome: null,
       deviceName: "AirPods Pro",
