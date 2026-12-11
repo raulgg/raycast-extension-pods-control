@@ -340,13 +340,23 @@ test.each([
 );
 
 test.each([
-  { name: "a device name", deviceName: "AirPods Pro", expectedDeviceRowText: "AirPods Pro" },
-  { name: "no device name", deviceName: null, expectedDeviceRowText: "Unknown device" },
+  {
+    name: "a name from the newer read",
+    listeningModeDeviceName: "AirPods Pro",
+    conversationAwarenessDeviceName: "AirPods Max",
+    expectedDeviceRowText: "AirPods Max",
+  },
+  {
+    name: "no device name",
+    listeningModeDeviceName: null,
+    conversationAwarenessDeviceName: null,
+    expectedDeviceRowText: "Unknown device",
+  },
 ])("the Couldn't read status card's device row shows the device when the store has $name", (scenario) => {
   // Given
   const confirmedStateStore = store(
-    unconfirmedRecord<ListeningModes>("read-failed", 30, null, scenario.deviceName),
-    unconfirmedRecord<ConversationAwarenessState>("read-failed", 30, null, scenario.deviceName),
+    unconfirmedRecord<ListeningModes>("read-failed", 60, null, scenario.listeningModeDeviceName),
+    unconfirmedRecord<ConversationAwarenessState>("read-failed", 30, null, scenario.conversationAwarenessDeviceName),
   );
 
   // When
