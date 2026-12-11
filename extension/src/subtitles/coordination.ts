@@ -5,16 +5,18 @@ import { join } from "path";
 import { environment, updateCommandMetadata } from "@raycast/api";
 import type { SubtitleRevision } from "../commands/launch-context";
 
-// Raycast runs each command in its own process, and a command can only set its own subtitle.
-// The scheduled status refresh and commands run from hotkeys therefore overlap in separate
-// processes, and an older read can arrive after a newer change. Two mechanisms keep subtitles
-// matching the device:
+// Raycast runs commands and widgets as worker threads in one Node process, and a command can only
+// set its own subtitle. The scheduled status refresh and commands run from hotkeys therefore
+// overlap in separate workers, and an older read can arrive after a newer change. Two mechanisms
+// keep subtitles matching the device:
 // - One operation lock runs one CLI transaction at a time, so two quick Cycle presses advance two
 //   modes and a change waits for a status read already in progress.
 // - Revisions drop late writes. Each operation records a fresh revision for its channel; a
 //   subtitle write only lands if its revision is still the latest, so a delayed background
 //   launch from an older read cannot overwrite a newer confirmed state.
-// The locks use lockf on a file descriptor, so macOS releases them if a process dies holding one.
+// The locks use lockf on a file descriptor, so macOS releases them if the process dies holding one.
+// They also work across workers in the same process, because each openSync opens its own file
+// description.
 
 export type SubtitleChannel = "listening-mode" | "conversation-awareness" | "status";
 
@@ -174,7 +176,7 @@ export async function reserveSubtitleRevisionForReset(channel: SubtitleChannel):
 }
 
 /**
- * Serialize one feature's complete CLI transaction across Raycast processes.
+ * Serialize one feature's complete CLI transaction across Raycast commands.
  * The callback receives the revision reserved before its first CLI call.
  */
 export async function withSubtitleOperation<T>(
