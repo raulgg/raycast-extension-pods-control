@@ -63,10 +63,10 @@ Logs are part of the contract. Any `console.error` or `console.warn` you have no
 
 ## Kinds of test
 
-| Kind        | Files                                                                                                                         | Use when                                                               | Avoid when                              |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| Unit        | `tests/**/*.test.ts`, `tests/**/*.test.tsx`, outside `tests/integration/`                                                     | One module's logic or view, with Raycast, the CLI, and the OS stubbed. | The claim needs a real process or lock. |
-| Integration | `tests/integration/**/*.integration.test.ts`, `tests/integration/**/*.macos.test.ts`, `tests/integration/**/*.macos.test.tsx` | Composed modules talking to fake CLI and supervisor processes.         | A unit test can falsify the claim.      |
+| Kind        | Files                                                                                                                         | Use when                                                                                     | Avoid when                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Unit        | `tests/**/*.test.ts`, `tests/**/*.test.tsx`, outside `tests/integration/`                                                     | One module's logic or view, with Raycast, the CLI, and the OS stubbed.                       | The claim needs a real process or lock. |
+| Integration | `tests/integration/**/*.integration.test.ts`, `tests/integration/**/*.macos.test.ts`, `tests/integration/**/*.macos.test.tsx` | Composed modules talking to fake CLI and supervisor processes, or to real macOS file events. | A unit test can falsify the claim.      |
 
 How a test runs:
 
