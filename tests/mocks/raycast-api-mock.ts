@@ -144,14 +144,18 @@ export const Action = MockAction;
 export const Icon = {
   Airpods: "Airpods",
   ArrowClockwise: "ArrowClockwise",
+  Bluetooth: "Bluetooth",
   Clock: "Clock",
   Download: "Download",
   Gear: "Gear",
   SpeechBubble: "SpeechBubble",
+  Terminal: "Terminal",
+  Warning: "Warning",
   Waveform: "Waveform",
 } as const;
 
 export const Color = {
+  Orange: "raycast-orange",
   PrimaryText: "raycast-primary-text",
   SecondaryText: "raycast-secondary-text",
 } as const;
@@ -205,20 +209,10 @@ function MockListItem({ accessories, actions, icon, id, subtitle, title }: Widge
   );
 }
 
-function MockEmptyState({ subtitle, title }: WidgetType.EmptyState.Props) {
-  return createElement(
-    "div",
-    { "data-testid": "widget-empty-state" },
-    createElement("div", { "data-testid": "widget-empty-state-title" }, title),
-    createElement("div", { "data-testid": "widget-empty-state-subtitle" }, subtitle),
-  );
-}
-
 export const Widget = {
   List: Object.assign(MockList, {
     Item: MockListItem,
     // The real Layout is an enum, which no object literal can satisfy. MockListLayout's satisfies checks each member.
     Layout: MockListLayout as unknown as typeof WidgetType.List.Layout,
   }),
-  EmptyState: MockEmptyState,
-} satisfies Pick<typeof WidgetType, "List" | "EmptyState">;
+} satisfies Pick<typeof WidgetType, "List">;
