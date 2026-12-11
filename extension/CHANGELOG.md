@@ -1,5 +1,10 @@
 # Pods Control Changelog
 
+## [Add Pods Status widget] - {PR_MERGE_DATE}
+
+- Add the Pods Status widget, which shows the listening mode and Conversation Awareness of the connected device in Root Search and lets you cycle or toggle them from the card
+- Rename Pods Status to Refresh Pods Status. Its hotkey and aliases keep working
+
 ## [Fix Pods Status when Conversation Awareness is missing] - {PR_MERGE_DATE}
 
 - Pods Status reports the listening mode it could read when the device does not support Conversation Awareness and doesn't show an error
