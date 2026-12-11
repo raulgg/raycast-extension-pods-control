@@ -1,13 +1,13 @@
 import { mkdirSync, watch } from "fs";
 import { Action, ActionPanel, Color, environment, Icon, openExtensionPreferences, Widget } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { isCliInstalled } from "../../cli/discovery";
 import {
   CONFIRMED_STATE_FILE_NAME,
   readConfirmedStateStore,
   type ConfirmedStateStore,
 } from "../../confirmed-state/read";
-import { mapConfirmedStateToCard, type CardAction, type FeatureRowId } from "./card";
+import { mapConfirmedStateToCard, type Card, type CardAction, type FeatureRowId } from "./card";
 import {
   COMMAND_ACTION_LAUNCHES,
   launchCommandFromAction,
@@ -98,17 +98,7 @@ function useStatusRefreshRequest(): boolean {
   return isRefreshPodsStatusTurnedOff;
 }
 
-export default function PodsStatusWidget() {
-  const store = useConfirmedStateStore();
-  const isRefreshPodsStatusTurnedOff = useStatusRefreshRequest();
-  const [isCliInstalledOnFirstRender] = useState(isCliInstalled);
-  const card = mapConfirmedStateToCard({
-    store,
-    isRefreshPodsStatusTurnedOff,
-    isCliInstalled: isCliInstalledOnFirstRender,
-    nowEpochMilliseconds: Date.now(),
-  });
-
+function PodsStatusCard({ card }: { card: Card }) {
   // Every row's title is empty and its text is in the subtitle, so the device name and the values start in
   // one column: Raycast keeps the title-to-subtitle spacing even for an empty title.
   return (
@@ -140,4 +130,24 @@ export default function PodsStatusWidget() {
       )}
     </Widget.List>
   );
+}
+
+// Most store writes leave the card as it was, such as a read that confirms the same state. Raycast warns about,
+// and may end, a widget that sends it many renders without changes, so the card renders only when it changes.
+const MemoizedPodsStatusCard = memo(
+  PodsStatusCard,
+  (previous, next) => JSON.stringify(previous.card) === JSON.stringify(next.card),
+);
+
+export default function PodsStatusWidget() {
+  const store = useConfirmedStateStore();
+  const isRefreshPodsStatusTurnedOff = useStatusRefreshRequest();
+  const [isCliInstalledOnFirstRender] = useState(isCliInstalled);
+  const card = mapConfirmedStateToCard({
+    store,
+    isRefreshPodsStatusTurnedOff,
+    isCliInstalled: isCliInstalledOnFirstRender,
+    nowEpochMilliseconds: Date.now(),
+  });
+  return <MemoizedPodsStatusCard card={card} />;
 }

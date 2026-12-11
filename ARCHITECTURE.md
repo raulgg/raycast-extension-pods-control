@@ -106,6 +106,7 @@ These describe existing behavior. Changing any of them needs its own behavior re
 - Preserve command identifiers, preference keys, visible messages, action ordering, shortcuts, and CLI version references during structural maintenance.
 - A Pods Status widget action changes a feature only by launching a control command with a user-initiated launch, as set commands delegate, and requests a status refresh only by launching Refresh Pods Status in the background. The widget never runs a control itself, and an action never waits for the launched command to finish.
 - A Pods Status widget action whose launch fails within 1 s shows a failure toast: "<command title> is turned off" for a turned-off command, otherwise "Couldn't launch <command title>". A launch failure after that is only logged.
+- The Pods Status widget sends Raycast a new render only when its card changes. A store write that leaves the card as it was, such as a read that confirms the same state, renders nothing, because Raycast warns about, and may end, an extension that renders many times without changes.
 
 **CLI client**
 

@@ -10,6 +10,7 @@ import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { createSupportDirectory } from "../../fixtures/support-directory";
 import type { ConfirmedStateStore } from "@/confirmed-state/read";
+import type * as RaycastApi from "@raycast/api";
 import type * as Fs from "fs";
 import { isCliInstalled } from "@/cli/discovery";
 import PodsStatusWidget from "@/widgets/status";
@@ -21,6 +22,19 @@ vi.mock("fs", async (importOriginal) => {
 
 vi.mock("@/cli/discovery", () => ({ isCliInstalled: vi.fn() }));
 
+// Raycast receives a render only when the elements under the card's Widget.List change, so each call is a render
+// Raycast would receive.
+const renderWidgetList = vi.hoisted(() => vi.fn());
+
+vi.mock("@raycast/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof RaycastApi>();
+  const List = Object.assign((props: RaycastApi.Widget.List.Props) => {
+    renderWidgetList();
+    return actual.Widget.List(props);
+  }, actual.Widget.List);
+  return { ...actual, Widget: { ...actual.Widget, List } };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const AN_HOUR_AGO_EPOCH_MILLISECONDS = Date.now() - 3_600_000;
@@ -29,8 +43,11 @@ function writeStore(supportPath: string, store: ConfirmedStateStore) {
   writeFileSync(join(supportPath, "confirmed-state.json"), JSON.stringify({ formatVersion: 1, ...store }));
 }
 
-function confirmedStore(listeningMode: "transparency" | "noise-cancellation", conversationAwareness: "on" | "off") {
-  const confirmedAt = AN_HOUR_AGO_EPOCH_MILLISECONDS;
+function confirmedStore(
+  listeningMode: "transparency" | "noise-cancellation",
+  conversationAwareness: "on" | "off",
+  confirmedAt = AN_HOUR_AGO_EPOCH_MILLISECONDS,
+) {
   return {
     listeningMode: {
       lastConfirmed: { state: listeningMode, confirmedAtEpochMilliseconds: confirmedAt },
@@ -179,6 +196,34 @@ test("re-reads the store when a watch event names its file, and not for another 
   // Then
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "Off ○̸"]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
+});
+
+test("renders the card again only when a store write changes what it shows", async () => {
+  // Given
+  using support = createSupportDirectory();
+  writeStore(support.path, confirmedStore("transparency", "on"));
+  const folderWatch = stubFolderWatch();
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  vi.mocked(launchCommand).mockResolvedValue();
+  using view = createWidgetView();
+  await view.render();
+  const rendersBeforeWrites = renderWidgetList.mock.calls.length;
+  writeStore(support.path, confirmedStore("transparency", "on", Date.now()));
+
+  // When
+  await folderWatch.emit("confirmed-state.json");
+  await folderWatch.emit("confirmed-state.json");
+
+  // Then
+  expect(renderWidgetList.mock.calls.length - rendersBeforeWrites).toBe(0);
+
+  // When
+  writeStore(support.path, confirmedStore("noise-cancellation", "on", Date.now()));
+  await folderWatch.emit("confirmed-state.json");
+
+  // Then
+  expect(renderWidgetList.mock.calls.length - rendersBeforeWrites).toBe(1);
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "On ●"]);
 });
 
 test("shows a store written between the first render's read and the start of the watch", async () => {
