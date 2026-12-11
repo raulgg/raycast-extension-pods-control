@@ -81,7 +81,7 @@ interface StatContext {
 interface FeatureStatDefinition<State> {
   id: StatId;
   title: string;
-  controlAction: CardAction;
+  controlCommandAction: CardAction;
   formatValue: (state: State) => string;
   isLeftOutWhenNotSupported: boolean;
   unavailableTooltip: (deviceName: string | null) => string | null;
@@ -90,7 +90,7 @@ interface FeatureStatDefinition<State> {
 const LISTENING_MODE_STAT = {
   id: "listening-mode",
   title: "Listening Mode",
-  controlAction: "cycle-listening-mode",
+  controlCommandAction: "cycle-listening-mode",
   formatValue: listeningModeSubtitle,
   isLeftOutWhenNotSupported: false,
   unavailableTooltip: (deviceName) => deviceName,
@@ -99,7 +99,7 @@ const LISTENING_MODE_STAT = {
 const CONVERSATION_AWARENESS_STAT = {
   id: "conversation-awareness",
   title: "Conversation Awareness",
-  controlAction: "toggle-conversation-awareness",
+  controlCommandAction: "toggle-conversation-awareness",
   formatValue: conversationAwarenessSubtitle,
   isLeftOutWhenNotSupported: true,
   unavailableTooltip: (deviceName) =>
@@ -170,7 +170,7 @@ function mapFeatureToStat<State>(
   context: StatContext,
 ): Stat | null {
   const { refreshOrSettingsAction } = context;
-  const statWithoutControl = (value: string, tooltip: string | null): Stat => ({
+  const createStatWithoutControlCommand = (value: string, tooltip: string | null): Stat => ({
     id: definition.id,
     title: definition.title,
     value,
@@ -179,16 +179,16 @@ function mapFeatureToStat<State>(
     actions: [refreshOrSettingsAction],
   });
 
-  if (record === null) return statWithoutControl(NO_VALUE, null);
+  if (record === null) return createStatWithoutControlCommand(NO_VALUE, null);
 
   const { deviceName, lastConfirmed, latestReadOutcome } = record;
   if (latestReadOutcome === "unavailable") {
-    return statWithoutControl(UNAVAILABLE_VALUE, definition.unavailableTooltip(deviceName));
+    return createStatWithoutControlCommand(UNAVAILABLE_VALUE, definition.unavailableTooltip(deviceName));
   }
   if (latestReadOutcome === "not-supported") {
-    return definition.isLeftOutWhenNotSupported ? null : statWithoutControl(UNAVAILABLE_VALUE, deviceName);
+    return definition.isLeftOutWhenNotSupported ? null : createStatWithoutControlCommand(UNAVAILABLE_VALUE, deviceName);
   }
-  if (lastConfirmed === null) return statWithoutControl(NO_VALUE, deviceName);
+  if (lastConfirmed === null) return createStatWithoutControlCommand(NO_VALUE, deviceName);
 
   // A Not connected or Multiple devices connected outcome that reaches a stat is older than a confirmed read of
   // the other feature (it would have emptied the card otherwise), so it shows as a failed read.
@@ -205,7 +205,7 @@ function mapFeatureToStat<State>(
     tooltip: isStale
       ? createStaleTooltip(deviceName, lastConfirmed.confirmedAtEpochMilliseconds, staleReason)
       : deviceName,
-    actions: [definition.controlAction, refreshOrSettingsAction],
+    actions: [definition.controlCommandAction, refreshOrSettingsAction],
   };
 }
 
