@@ -121,6 +121,14 @@ export async function launchCommandFromAction(action: CommandAction): Promise<vo
     return;
   }
   logLaunchFailure(immediateSettlement.error);
+  await showToast({
+    style: Toast.Style.Failure,
+    title: `Couldn't launch ${commandTitle}`,
+    message:
+      immediateSettlement.error instanceof Error
+        ? immediateSettlement.error.message
+        : String(immediateSettlement.error),
+  });
 }
 
 export async function openBluetoothSettings(): Promise<void> {

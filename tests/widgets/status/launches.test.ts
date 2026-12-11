@@ -171,18 +171,33 @@ test.each([
   expect(vi.mocked(showToast).mock.calls).toEqual([[expect.objectContaining({ style: Toast.Style.Failure })]]);
 });
 
-test("an action logs an immediate rejection that isn't a turned-off command", async () => {
-  // Given
-  const error = new Error("Worker unloaded");
-  vi.mocked(launchCommand).mockRejectedValue(error);
-  expectConsoleError("Failed to launch Manage CLI from the Pods Status widget", error);
+test.each([
+  {
+    action: "cycle-listening-mode",
+    expectedLogTag: "Failed to launch Cycle Listening Mode from the Pods Status widget",
+  },
+  {
+    action: "toggle-conversation-awareness",
+    expectedLogTag: "Failed to launch Toggle Conversation Awareness from the Pods Status widget",
+  },
+  { action: "refresh-pods-status", expectedLogTag: "Failed to launch Refresh Pods Status from the Pods Status widget" },
+  { action: "manage-cli", expectedLogTag: "Failed to launch Manage CLI from the Pods Status widget" },
+] as const)(
+  "the $action action shows a failure toast and logs a launch rejected within 1 s for another reason",
+  async ({ action, expectedLogTag }) => {
+    // Given
+    using timers = fakeTimers();
+    const error = new Error("Worker unloaded");
+    vi.mocked(launchCommand).mockRejectedValue(error);
+    expectConsoleError(expectedLogTag, error);
 
-  // When
-  await launchCommandFromAction("manage-cli");
+    // When
+    await launchCommandFromAction(action);
 
-  // Then
-  expect(showToast).not.toHaveBeenCalled();
-});
+    // Then
+    expect(vi.mocked(showToast).mock.calls).toEqual([[expect.objectContaining({ style: Toast.Style.Failure })]]);
+  },
+);
 
 test("Open Bluetooth Settings opens the Bluetooth pane of System Settings", async () => {
   // Given
