@@ -47,21 +47,19 @@ Open **Manage Widgets** in Raycast and add **Pods Status**.
 
 ### What the card shows
 
-The card shows the device's confirmed **Listening Mode** and **Conversation Awareness**. Conversation Awareness is left out if your device doesn't support it. On a card narrower than half the row, it moves to a second page.
+The card shows the device's name, then its confirmed **Listening Mode** and **Conversation Awareness**, one row each. Hover over a row's icon to see which feature it shows. A feature's row is left out if your device doesn't support that feature.
 
 - **Unavailable**: macOS doesn't expose that feature right now, for example Conversation Awareness while the device isn't the audio output.
-- **A clock after a value**: the value may be out of date, because the latest read failed or Refresh Pods Status is turned off. Hover over the value to see when it was confirmed and why.
+- **A clock at the end of a row**: the value may be out of date, because the latest read failed or Refresh Pods Status is turned off. Hover over the clock to see when the value was confirmed and why.
 - **—**: the latest read failed, and there's no earlier value to show.
-
-Hover over a value to see the device's name.
 
 The card updates within a second or two after a command changes a feature. Each time Raycast shows the card, it has **Refresh Pods Status** read the device in the background, so keep that command turned on.
 
 ### Actions
 
-Click the **Listening Mode** value to run **Cycle Listening Mode**, or the **Conversation Awareness** value to run **Toggle Conversation Awareness**. Each command uses its own preferences and shows its usual toast or HUD. Press ⌘K on the card to see every action.
+Click the **Listening Mode** row to run **Cycle Listening Mode**, or the **Conversation Awareness** row to run **Toggle Conversation Awareness**. Each command uses its own preferences and shows its usual toast or HUD. Click the device's name to open **Bluetooth Settings**. Press ⌘K on the card to see every action.
 
-**Refresh Pods Status** reads the device again. If that command is turned off, the card offers **Open Extension Settings** instead, so you can turn it back on. A value showing **Unavailable** or **—** offers only Refresh Pods Status.
+**Refresh Pods Status** reads the device again. If that command is turned off, the card offers **Open Extension Settings** instead, so you can turn it back on. A row showing **Unavailable** or **—** offers only Refresh Pods Status.
 
 ## Preferences
 

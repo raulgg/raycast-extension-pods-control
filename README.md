@@ -25,7 +25,7 @@ The [development repository](https://github.com/raulgg/raycast-extension-pods-co
 - Toggle Conversation Awareness between On and Off.
 - Cycle Listening Mode and Toggle Conversation Awareness show that feature's confirmed state in the subtitle. Refresh Pods Status shows the listening mode and Conversation Awareness together in the status subtitle.
 - Refresh Pods Status runs a status refresh and updates every subtitle and the Pods Status widget from it. Turn on its background refresh to repeat that refresh every minute.
-- The Pods Status widget shows the confirmed listening mode and Conversation Awareness on a card in Root Search. Click a value to cycle the listening mode or toggle Conversation Awareness.
+- The Pods Status widget shows the device's name and its confirmed listening mode and Conversation Awareness on a card in Root Search. Click a row to cycle the listening mode or toggle Conversation Awareness.
 - Manage CLI detects, installs, updates, or repairs the [CLI](https://github.com/raulgg/pods-control).
 
 Set to Adaptive and Set to Off start disabled. Adaptive needs a device that supports it. Off needs Off Listening Mode on in the device settings.
@@ -40,9 +40,9 @@ Manage CLI when the CLI is not installed. Homebrew and Apple's developer tools a
 
 ![Manage CLI ready to install the CLI with Homebrew](extension/metadata/pods-control-2.png)
 
-The Pods Status widget in Root Search, showing the confirmed listening mode and Conversation Awareness.
+The Pods Status widget in Root Search, showing the device's name and its confirmed listening mode and Conversation Awareness.
 
-![The Pods Status widget in Root Search, with the confirmed listening mode and Conversation Awareness on its card](extension/metadata/pods-control-3.png)
+![The Pods Status widget in Root Search, with the device's name and its confirmed listening mode and Conversation Awareness on its card](extension/metadata/pods-control-3.png)
 
 ## Contribute to the extension
 
