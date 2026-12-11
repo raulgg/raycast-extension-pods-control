@@ -1,7 +1,7 @@
 import { CliError } from "./errors";
 import { runCli } from "./transport";
-import type { ConversationAwarenessState, ListeningModes } from "../features/types";
-import type { CliListeningMode, CliPayload } from "./types";
+import { deviceNameFromPayload, type CliListeningMode, type CliPayload } from "./types";
+import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
 
 const CLI_MODE_TOKENS: Record<ListeningModes, CliListeningMode> = {
   off: "off",
@@ -31,15 +31,15 @@ export function confirmedConversationAwareness(payload: CliPayload | null): Conv
   return state === "on" || state === "off" ? state : null;
 }
 
-function requireListeningMode(payload: CliPayload): ListeningModes {
+function requireListeningMode(payload: CliPayload): ConfirmedRead<ListeningModes> {
   const mode = confirmedListeningMode(payload);
   if (!mode) {
     throw new CliError("invalid-response", payload, "The pods-control CLI returned an invalid listening mode.");
   }
-  return mode;
+  return { state: mode, deviceName: deviceNameFromPayload(payload) };
 }
 
-function requireConversationAwareness(payload: CliPayload): ConversationAwarenessState {
+function requireConversationAwareness(payload: CliPayload): ConfirmedRead<ConversationAwarenessState> {
   const state = confirmedConversationAwareness(payload);
   if (!state) {
     throw new CliError(
@@ -48,37 +48,37 @@ function requireConversationAwareness(payload: CliPayload): ConversationAwarenes
       "The pods-control CLI returned an invalid Conversation Awareness state.",
     );
   }
-  return state;
+  return { state, deviceName: deviceNameFromPayload(payload) };
 }
 
-export async function getListeningMode(): Promise<ListeningModes> {
+export async function getListeningMode(): Promise<ConfirmedRead<ListeningModes>> {
   return requireListeningMode(await runCli(["listening-mode", "get"]));
 }
 
-export async function setListeningMode(mode: ListeningModes): Promise<ListeningModes> {
+export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedRead<ListeningModes>> {
   try {
     const payload = await runCli(["listening-mode", "set", CLI_MODE_TOKENS[mode]]);
-    const confirmedMode = requireListeningMode(payload);
-    if (confirmedMode !== mode) {
+    const confirmedRead = requireListeningMode(payload);
+    if (confirmedRead.state !== mode) {
       throw new CliError("no-op", payload);
     }
-    return confirmedMode;
+    return confirmedRead;
   } catch (error) {
     if (error instanceof CliError && error.code === "no-op" && confirmedListeningMode(error.payload) === mode) {
-      return mode;
+      return { state: mode, deviceName: deviceNameFromPayload(error.payload) };
     }
     throw error;
   }
 }
 
-export async function cycleListeningMode(modes?: ListeningModes[]): Promise<ListeningModes> {
+export async function cycleListeningMode(modes?: ListeningModes[]): Promise<ConfirmedRead<ListeningModes>> {
   const args = modes
     ? ["listening-mode", "cycle", "--modes", modes.map((mode) => CLI_MODE_TOKENS[mode]).join(",")]
     : ["listening-mode", "cycle"];
   return requireListeningMode(await runCli(args));
 }
 
-export async function getConversationAwareness(): Promise<ConversationAwarenessState> {
+export async function getConversationAwareness(): Promise<ConfirmedRead<ConversationAwarenessState>> {
   const payload = await runCli(["conversation-awareness", "get"]);
   if (payload.conversationAwareness === null) {
     throw new CliError("unsupported", payload);
@@ -86,21 +86,23 @@ export async function getConversationAwareness(): Promise<ConversationAwarenessS
   return requireConversationAwareness(payload);
 }
 
-export async function setConversationAwareness(state: ConversationAwarenessState): Promise<ConversationAwarenessState> {
+export async function setConversationAwareness(
+  state: ConversationAwarenessState,
+): Promise<ConfirmedRead<ConversationAwarenessState>> {
   try {
     const payload = await runCli(["conversation-awareness", "set", state]);
-    const confirmedState = requireConversationAwareness(payload);
-    if (confirmedState !== state) {
+    const confirmedRead = requireConversationAwareness(payload);
+    if (confirmedRead.state !== state) {
       throw new CliError("no-op", payload);
     }
-    return confirmedState;
+    return confirmedRead;
   } catch (error) {
     if (
       error instanceof CliError &&
       error.code === "no-op" &&
       confirmedConversationAwareness(error.payload) === state
     ) {
-      return state;
+      return { state, deviceName: deviceNameFromPayload(error.payload) };
     }
     throw error;
   }

@@ -2,6 +2,7 @@ import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import * as PodsControlCli from "../cli/client";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { CYCLE_LISTENING_MODE_COMMAND_NAME, TOGGLE_CONVERSATION_AWARENESS_COMMAND_NAME } from "../commands/names";
+import { recordFeatureReads, type FeatureRead } from "../confirmed-state/write";
 import { formatStatusSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleSnapshotOperation } from "../subtitles/coordination";
 import { finishToast } from "./feedback";
@@ -110,13 +111,20 @@ function rejectedStatusReadResult(reason: unknown): {
   };
 }
 
+function confirmedStateOf<State>(read: FeatureRead<State>): PromiseSettledResult<State> {
+  return read.status === "fulfilled" ? { status: "fulfilled", value: read.value.state } : read;
+}
+
 export async function refreshStatus(): Promise<StatusRefreshResult> {
   try {
     return await withSubtitleSnapshotOperation(async (revision) => {
-      const [listeningMode, conversationAwareness] = await Promise.allSettled([
+      const [listeningModeRead, conversationAwarenessRead] = await Promise.allSettled([
         PodsControlCli.getListeningMode(),
         PodsControlCli.getConversationAwareness(),
       ]);
+      recordFeatureReads({ listeningMode: listeningModeRead, conversationAwareness: conversationAwarenessRead });
+      const listeningMode = confirmedStateOf(listeningModeRead);
+      const conversationAwareness = confirmedStateOf(conversationAwarenessRead);
       const result = { listeningMode, conversationAwareness };
 
       await publishStatusSubtitle(result, revision);

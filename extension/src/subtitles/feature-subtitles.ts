@@ -1,19 +1,20 @@
 import * as PodsControlCli from "../cli/client";
 import { type SubtitleRevision } from "../commands/launch-context";
+import { recordFeatureReads, type FeatureRead } from "../confirmed-state/write";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleOperation } from "../subtitles/coordination";
-import type { ConversationAwarenessState, ListeningModes } from "../features/types";
+import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
 
-async function refreshCommandSubtitle<State>(
-  readState: () => Promise<State>,
-  publishState: (state: State | null, revision?: SubtitleRevision) => Promise<void>,
-  revision?: SubtitleRevision,
-): Promise<void> {
+async function readFeature<State>(read: () => Promise<ConfirmedRead<State>>): Promise<FeatureRead<State>> {
   try {
-    await publishState(await readState(), revision);
-  } catch {
-    await publishState(null, revision);
+    return { status: "fulfilled", value: await read() };
+  } catch (error) {
+    return { status: "rejected", reason: error };
   }
+}
+
+function confirmedStateOf<State>(read: FeatureRead<State>): State | null {
+  return read.status === "fulfilled" ? read.value.state : null;
 }
 
 export async function publishListeningModeSubtitle(
@@ -41,7 +42,9 @@ export async function publishConversationAwarenessSubtitle(
 export async function refreshListeningModeSubtitle(): Promise<void> {
   try {
     await withSubtitleOperation("listening-mode", async (revision) => {
-      await refreshCommandSubtitle(PodsControlCli.getListeningMode, publishListeningModeSubtitle, revision);
+      const listeningModeRead = await readFeature(PodsControlCli.getListeningMode);
+      recordFeatureReads({ listeningMode: listeningModeRead });
+      await publishListeningModeSubtitle(confirmedStateOf(listeningModeRead), revision);
     });
   } catch (error) {
     console.error("Failed to coordinate listening-mode refresh", error);
@@ -51,11 +54,9 @@ export async function refreshListeningModeSubtitle(): Promise<void> {
 export async function refreshConversationAwarenessSubtitle(): Promise<void> {
   try {
     await withSubtitleOperation("conversation-awareness", async (revision) => {
-      await refreshCommandSubtitle(
-        PodsControlCli.getConversationAwareness,
-        publishConversationAwarenessSubtitle,
-        revision,
-      );
+      const conversationAwarenessRead = await readFeature(PodsControlCli.getConversationAwareness);
+      recordFeatureReads({ conversationAwareness: conversationAwarenessRead });
+      await publishConversationAwarenessSubtitle(confirmedStateOf(conversationAwarenessRead), revision);
     });
   } catch (error) {
     console.error("Failed to coordinate Conversation Awareness refresh", error);

@@ -30,7 +30,7 @@ test.each([
   // When
   const result = setListeningMode(mode);
   // Then
-  await expect(result).resolves.toBe(mode);
+  await expect(result).resolves.toEqual({ state: mode, deviceName: "AirPods" });
   expect(mockRunCli).toHaveBeenCalledWith(["listening-mode", "set", token]);
 });
 
@@ -42,7 +42,7 @@ test("treats a no-op with the requested confirmed mode as success", async () => 
   // When
   const result = setListeningMode("noise-cancellation");
   // Then
-  await expect(result).resolves.toBe("noise-cancellation");
+  await expect(result).resolves.toEqual({ state: "noise-cancellation", deviceName: "AirPods" });
 });
 
 test("rejects a successful set response that confirms a different mode", async () => {
@@ -63,7 +63,7 @@ test("cycles a selected set in CLI order supplied by the workflow", async () => 
   // When
   const result = cycleListeningMode(["off", "adaptive", "noise-cancellation"]);
   // Then
-  await expect(result).resolves.toBe("adaptive");
+  await expect(result).resolves.toEqual({ state: "adaptive", deviceName: "AirPods" });
   expect(mockRunCli).toHaveBeenCalledWith(["listening-mode", "cycle", "--modes", "off,adaptive,noise-cancellation"]);
 });
 
@@ -82,7 +82,7 @@ test("gets and maps the current listening mode", async () => {
   // When
   const result = getListeningMode();
   // Then
-  await expect(result).resolves.toBe("noise-cancellation");
+  await expect(result).resolves.toEqual({ state: "noise-cancellation", deviceName: "AirPods" });
 });
 
 test.each([null, "", "future-mode", "toString", "constructor", "__proto__"])(
@@ -97,13 +97,22 @@ test.each([null, "", "future-mode", "toString", "constructor", "__proto__"])(
   },
 );
 
+test("reads no device name when the CLI reports none", async () => {
+  // Given
+  mockRunCli.mockResolvedValue({ result: "ok", device: null, listeningMode: "transparency" });
+  // When
+  const result = getListeningMode();
+  // Then
+  await expect(result).resolves.toEqual({ state: "transparency", deviceName: null });
+});
+
 test("gets Conversation Awareness", async () => {
   // Given
   mockRunCli.mockResolvedValue({ result: "ok", device: "AirPods", conversationAwareness: "on" });
   // When
   const result = getConversationAwareness();
   // Then
-  await expect(result).resolves.toBe("on");
+  await expect(result).resolves.toEqual({ state: "on", deviceName: "AirPods" });
   expect(mockRunCli).toHaveBeenCalledWith(["conversation-awareness", "get"]);
 });
 
@@ -140,7 +149,7 @@ test("sets and confirms Conversation Awareness", async () => {
   // When
   const result = setConversationAwareness("off");
   // Then
-  await expect(result).resolves.toBe("off");
+  await expect(result).resolves.toEqual({ state: "off", deviceName: "AirPods" });
   expect(mockRunCli).toHaveBeenCalledWith(["conversation-awareness", "set", "off"]);
 });
 
@@ -152,7 +161,7 @@ test("treats a confirmed Conversation Awareness no-op as success", async () => {
   // When
   const result = setConversationAwareness("on");
   // Then
-  await expect(result).resolves.toBe("on");
+  await expect(result).resolves.toEqual({ state: "on", deviceName: "AirPods" });
 });
 
 test("rejects an unknown state returned after setting Conversation Awareness", async () => {

@@ -1,8 +1,11 @@
 import { getPreferenceValues, launchCommand, LaunchType, openCommandPreferences } from "@raycast/api";
 import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
+import { createFakeCli } from "../fixtures/fake-cli";
+import { createSupportDirectory } from "../fixtures/support-directory";
 import * as PodsControlCli from "@/cli/client";
 import { CliError } from "@/cli/errors";
+import { readConfirmedStateStore } from "@/confirmed-state/read";
 import { runToggleConversationAwarenessCommand } from "@/controls/conversation-awareness";
 import { runCycleListeningModeCommand, runSetListeningModeCommand } from "@/controls/listening-mode";
 import { ToastManager } from "@/feedback/toast-manager";
@@ -58,11 +61,11 @@ function stubControlWorkflow() {
     return this as ToastManager;
   });
   mockGetPreferenceValues.mockReturnValue({ ...defaultCyclePreferences } as never);
-  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue("transparency");
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("transparency");
-  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue("transparency");
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("off");
-  vi.mocked(PodsControlCli.setConversationAwareness).mockResolvedValue("on");
+  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue({ state: "transparency", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({ state: "transparency", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue({ state: "transparency", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "off", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.setConversationAwareness).mockResolvedValue({ state: "on", deviceName: "AirPods Pro" });
   return toast;
 }
 
@@ -151,7 +154,10 @@ test("does not launch another refresh from subtitle-only background reads", asyn
 test("publishes the current listening mode without changing it or showing feedback", async () => {
   // Given
   stubControlWorkflow();
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({
+    state: "noise-cancellation",
+    deviceName: "AirPods Pro",
+  });
   // When
   await refreshListeningModeSubtitle();
   // Then
@@ -181,7 +187,7 @@ test("resets the subtitle when the listening mode cannot be read", async () => {
 test("publishes the current Conversation Awareness state without changing it or showing feedback", async () => {
   // Given
   stubControlWorkflow();
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("off");
+  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "off", deviceName: "AirPods Pro" });
   // When
   await refreshConversationAwarenessSubtitle();
   // Then
@@ -210,7 +216,10 @@ test("resets the subtitle when Conversation Awareness cannot be read", async () 
 test("publishes the confirmed mode after setting it", async () => {
   // Given
   const toast = stubControlWorkflow();
-  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue("noise-cancellation");
+  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue({
+    state: "noise-cancellation",
+    deviceName: "AirPods Pro",
+  });
   // When
   await runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
   // Then
@@ -284,7 +293,7 @@ test("resets the subtitle after an unexpected failure", async () => {
 test("publishes the confirmed mode after cycling", async () => {
   // Given
   const toast = stubControlWorkflow();
-  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue("adaptive");
+  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue({ state: "adaptive", deviceName: "AirPods Pro" });
   // When
   await runCycleListeningModeCommand();
   // Then
@@ -335,7 +344,10 @@ test("passes the enabled listening modes to the CLI", async () => {
     cycleAdaptive: false,
     cycleAnc: true,
   } as never);
-  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue("noise-cancellation");
+  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue({
+    state: "noise-cancellation",
+    deviceName: "AirPods Pro",
+  });
   // When
   await runCycleListeningModeCommand();
   // Then
@@ -456,4 +468,175 @@ test("resets the subtitle when a toggle fails without a confirmed state", async 
   // Then
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
+});
+
+test.each([
+  {
+    name: "set",
+    run: () => runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true }),
+    feature: "listeningMode",
+    state: "adaptive",
+  },
+  {
+    name: "fallback set",
+    run: () => runSetListeningModeCommand("adaptive", { updateCycleSubtitle: false }),
+    feature: "listeningMode",
+    state: "adaptive",
+  },
+  { name: "cycle", run: runCycleListeningModeCommand, feature: "listeningMode", state: "adaptive" },
+  { name: "toggle", run: runToggleConversationAwarenessCommand, feature: "conversationAwareness", state: "on" },
+] as const)("records the confirmed readback of $name as the last confirmed state", async ({ run, feature, state }) => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  stubControlWorkflow();
+  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue({ state: "adaptive", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue({ state: "adaptive", deviceName: "AirPods Pro" });
+  // When
+  await run();
+  // Then
+  expect(readConfirmedStateStore()[feature]).toMatchObject({
+    lastConfirmed: { state },
+    latestReadOutcome: null,
+    deviceName: "AirPods Pro",
+  });
+});
+
+test.each([
+  {
+    name: "set",
+    run: () => runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true }),
+    error: new CliError("no-op", { result: "error", device: "My AirPods Pro", listeningMode: "transparency" }),
+    feature: "listeningMode",
+    state: "transparency",
+  },
+  {
+    name: "fallback set",
+    run: () => runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: false }),
+    error: new CliError("no-op", { result: "error", device: "My AirPods Pro", listeningMode: "transparency" }),
+    feature: "listeningMode",
+    state: "transparency",
+  },
+  {
+    name: "cycle",
+    run: runCycleListeningModeCommand,
+    error: new CliError("unsupported", { result: "error", device: "My AirPods Pro", listeningMode: "transparency" }),
+    feature: "listeningMode",
+    state: "transparency",
+  },
+  {
+    name: "toggle",
+    run: runToggleConversationAwarenessCommand,
+    error: new CliError("no-op", { result: "error", device: "My AirPods Pro", conversationAwareness: "off" }),
+    feature: "conversationAwareness",
+    state: "off",
+  },
+] as const)(
+  "records the confirmed state a failed $name carries as the last confirmed state",
+  async ({ run, error, feature, state }) => {
+    // Given
+    using supportDirectory = createSupportDirectory();
+    stubControlWorkflow();
+    vi.mocked(PodsControlCli.setListeningMode).mockRejectedValue(error);
+    vi.mocked(PodsControlCli.cycleListeningMode).mockRejectedValue(error);
+    vi.mocked(PodsControlCli.setConversationAwareness).mockRejectedValue(error);
+    // When
+    await run();
+    // Then
+    expect(readConfirmedStateStore()[feature]).toMatchObject({
+      lastConfirmed: { state },
+      latestReadOutcome: null,
+      deviceName: "My AirPods Pro",
+    });
+  },
+);
+
+test.each([
+  {
+    name: "Set to Adaptive fails as unsupported",
+    run: () => runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true }),
+  },
+  {
+    name: "a fallback set fails without a confirmed mode",
+    run: () => runSetListeningModeCommand("adaptive", { updateCycleSubtitle: false }),
+  },
+  { name: "a cycle fails without a confirmed mode", run: runCycleListeningModeCommand },
+  { name: "a toggle fails without a confirmed state", run: runToggleConversationAwarenessCommand },
+])("records nothing when $name", async ({ run }) => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  stubControlWorkflow();
+  vi.mocked(PodsControlCli.setListeningMode).mockRejectedValue(new CliError("unsupported"));
+  vi.mocked(PodsControlCli.cycleListeningMode).mockRejectedValue(new CliError("no-op"));
+  vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
+  // When
+  await run();
+  // Then
+  expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
+});
+
+test.each([
+  {
+    name: "a confirmed listening mode",
+    refresh: refreshListeningModeSubtitle,
+    stub: () =>
+      vi
+        .mocked(PodsControlCli.getListeningMode)
+        .mockResolvedValue({ state: "transparency", deviceName: "AirPods Pro" }),
+    feature: "listeningMode",
+    record: { lastConfirmed: { state: "transparency" }, latestReadOutcome: null, deviceName: "AirPods Pro" },
+  },
+  {
+    name: "a listening mode read that finds Not connected",
+    refresh: refreshListeningModeSubtitle,
+    stub: () => vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("no-device")),
+    feature: "listeningMode",
+    record: { lastConfirmed: null, latestReadOutcome: "not-connected", deviceName: null },
+  },
+  {
+    name: "a confirmed Conversation Awareness state",
+    refresh: refreshConversationAwarenessSubtitle,
+    stub: () =>
+      vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "on", deviceName: "AirPods Pro" }),
+    feature: "conversationAwareness",
+    record: { lastConfirmed: { state: "on" }, latestReadOutcome: null, deviceName: "AirPods Pro" },
+  },
+  {
+    name: "a Conversation Awareness read that fails",
+    refresh: refreshConversationAwarenessSubtitle,
+    stub: () =>
+      vi
+        .mocked(PodsControlCli.getConversationAwareness)
+        .mockRejectedValue(new CliError("read-error", { result: "error", device: "AirPods Pro" })),
+    feature: "conversationAwareness",
+    record: { lastConfirmed: null, latestReadOutcome: "read-failed", deviceName: "AirPods Pro" },
+  },
+] as const)("a fallback feature-subtitle refresh records $name", async ({ refresh, stub, feature, record }) => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  stubControlWorkflow();
+  stub();
+  // When
+  await refresh();
+  // Then
+  expect(readConfirmedStateStore()[feature]).toMatchObject(record);
+});
+
+test("records the readback and device name of a control command run against the CLI", async () => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  await using cli = await createFakeCli(
+    'test "$1" = listening-mode\ntest "$2" = cycle\nprintf \'%s\' \'{"device":"AirPods Pro","listeningMode":"adaptive","result":"ok"}\'',
+  );
+  stubControlWorkflow();
+  mockGetPreferenceValues.mockReturnValue({ ...defaultCyclePreferences, cliPath: cli.path } as never);
+  const actualClient = await vi.importActual<typeof PodsControlCli>("@/cli/client");
+  vi.mocked(PodsControlCli.cycleListeningMode).mockImplementation(actualClient.cycleListeningMode);
+  // When
+  await runCycleListeningModeCommand();
+  // Then
+  expect(readConfirmedStateStore().listeningMode).toMatchObject({
+    lastConfirmed: { state: "adaptive" },
+    latestReadOutcome: null,
+    deviceName: "AirPods Pro",
+  });
 });

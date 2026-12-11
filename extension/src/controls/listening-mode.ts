@@ -1,25 +1,26 @@
 import { getPreferenceValues, openCommandPreferences } from "@raycast/api";
 import * as PodsControlCli from "../cli/client";
 import { CliError } from "../cli/errors";
+import { deviceNameFromPayload } from "../cli/types";
 import { type SubtitleRevision } from "../commands/launch-context";
+import { recordFeatureReads } from "../confirmed-state/write";
 import { LISTENING_MODE_PRESENTATION, listeningModeHud } from "../features/presentation";
 import { ToastManager } from "../feedback/toast-manager";
 import { publishListeningModeSubtitle } from "../subtitles/feature-subtitles";
 import { runWithSubtitleOperation, showCliFailure } from "./control-operation";
-import type { ListeningModes } from "../features/types";
+import type { ConfirmedRead, ListeningModes } from "../features/types";
 interface SetListeningModeCommandOptions {
   updateCycleSubtitle: boolean;
 }
 
-async function publishConfirmedListeningMode(
-  error: unknown,
-  enabled: boolean,
-  revision?: SubtitleRevision,
-): Promise<void> {
-  if (!enabled) return;
+function recordConfirmedListeningMode(confirmedRead: ConfirmedRead<ListeningModes>): void {
+  recordFeatureReads({ listeningMode: { status: "fulfilled", value: confirmedRead } });
+}
 
-  const mode = error instanceof CliError ? PodsControlCli.confirmedListeningMode(error.payload) : null;
-  await publishListeningModeSubtitle(mode, revision);
+function confirmedListeningModeCarriedBy(error: unknown): ConfirmedRead<ListeningModes> | null {
+  if (!(error instanceof CliError)) return null;
+  const mode = PodsControlCli.confirmedListeningMode(error.payload);
+  return mode ? { state: mode, deviceName: deviceNameFromPayload(error.payload) } : null;
 }
 
 export async function runSetListeningModeCommand(
@@ -36,13 +37,18 @@ export async function runSetListeningModeCommand(
 
   const run = async (revision: SubtitleRevision): Promise<void> => {
     try {
-      const confirmedMode = await PodsControlCli.setListeningMode(modeToActivate);
+      const confirmedRead = await PodsControlCli.setListeningMode(modeToActivate);
+      recordConfirmedListeningMode(confirmedRead);
       if (updateCycleSubtitle) {
-        await publishListeningModeSubtitle(confirmedMode, revision);
+        await publishListeningModeSubtitle(confirmedRead.state, revision);
       }
-      await toast.setToSuccess({ titleOverride: listeningModeHud(confirmedMode) });
+      await toast.setToSuccess({ titleOverride: listeningModeHud(confirmedRead.state) });
     } catch (error) {
-      await publishConfirmedListeningMode(error, updateCycleSubtitle, revision);
+      const carriedRead = confirmedListeningModeCarriedBy(error);
+      if (carriedRead) recordConfirmedListeningMode(carriedRead);
+      if (updateCycleSubtitle) {
+        await publishListeningModeSubtitle(carriedRead?.state ?? null, revision);
+      }
       await showCliFailure(toast, error, { offRequested: modeToActivate === "off" });
     }
   };
@@ -82,13 +88,16 @@ export async function runCycleListeningModeCommand(): Promise<void> {
 
   const run = async (revision: SubtitleRevision): Promise<void> => {
     try {
-      const confirmedMode = await PodsControlCli.cycleListeningMode(enabledModes);
-      await publishListeningModeSubtitle(confirmedMode, revision);
+      const confirmedRead = await PodsControlCli.cycleListeningMode(enabledModes);
+      recordConfirmedListeningMode(confirmedRead);
+      await publishListeningModeSubtitle(confirmedRead.state, revision);
       await toast.setToSuccess({
-        titleOverride: listeningModeHud(confirmedMode),
+        titleOverride: listeningModeHud(confirmedRead.state),
       });
     } catch (error) {
-      await publishConfirmedListeningMode(error, true, revision);
+      const carriedRead = confirmedListeningModeCarriedBy(error);
+      if (carriedRead) recordConfirmedListeningMode(carriedRead);
+      await publishListeningModeSubtitle(carriedRead?.state ?? null, revision);
       if (error instanceof CliError && error.code === "unsupported") {
         await toast.setToFailure({
           error: new Error(
