@@ -21,8 +21,8 @@ export async function setListeningMode(mode: ListeningModes): Promise<void> {
       });
     } catch (error) {
       console.warn("Could not delegate to Cycle Listening Mode; using the CLI fallback", error);
-      // Publishing here would set this command's subtitle, not Cycle's. The status
-      // refresh that Refresh Pods Status runs after every control operation updates Cycle instead.
+      // Publishing here would set this command's subtitle, not Cycle's. The status refresh that
+      // Refresh Pods Status runs after every control operation updates Cycle instead.
       await runSetListeningModeCommand(mode, { updateCycleSubtitle: false });
     }
   });
