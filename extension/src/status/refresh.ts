@@ -14,7 +14,7 @@ import type {
 import type { StatusSnapshot, ConversationAwarenessState, ListeningModes } from "../features/types";
 import type { SubtitleDispatchResult } from "./result";
 
-// Pods Status cannot set another command's subtitle, so it launches Cycle Listening Mode and
+// Refresh Pods Status cannot set another command's subtitle, so it launches Cycle Listening Mode and
 // Toggle Conversation Awareness in the background with the states it read. The revision lets
 // them drop the update if a newer change landed first.
 async function dispatchSubtitleRefreshes(

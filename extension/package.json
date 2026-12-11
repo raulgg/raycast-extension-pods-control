@@ -186,8 +186,8 @@
     },
     {
       "name": "pods-status",
-      "title": "Pods Status",
-      "description": "Refresh the listening mode and Conversation Awareness shown in command subtitles.",
+      "title": "Refresh Pods Status",
+      "description": "Refresh the listening mode and Conversation Awareness shown in command subtitles and the Pods Status widget.",
       "mode": "no-view",
       "interval": "1m",
       "keywords": [
