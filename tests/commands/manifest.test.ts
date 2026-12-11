@@ -90,3 +90,16 @@ test("indexes CLI aliases on the commands that accept them", () => {
     expect(command.keywords.length).toBeLessThanOrEqual(12);
   }
 });
+
+test("declares the Pods Status widget without a refresh interval", () => {
+  // Given
+  const widgets: Array<{ name: string; title: string; interval?: string }> = manifest.widgets;
+
+  // When
+  const statusWidget = widgets.find(({ name }) => name === "status");
+
+  // Then
+  expect(statusWidget).toMatchObject({ name: "status", title: "Pods Status" });
+  expect(statusWidget?.interval).toBeUndefined();
+  expect(widgets).toHaveLength(1);
+});
