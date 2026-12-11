@@ -152,7 +152,7 @@ function MockStats({ actions, children, isLoading }: WidgetType.Stats.Props) {
     "div",
     { "data-testid": "widget-stats", "data-loading": isLoading ? "true" : "false" },
     children,
-    actions,
+    createElement("div", { "data-testid": "widget-stats-actions" }, actions),
   );
 }
 
@@ -160,23 +160,23 @@ function MockStatsItem({ actions, id, isStale, title, tooltip, value }: WidgetTy
   return createElement(
     "div",
     {
-      "data-testid": "stats-item",
+      "data-testid": "widget-stats-item",
       "data-item-id": id,
       "data-stale": isStale ? "true" : "false",
       "data-tooltip": tooltip,
     },
-    createElement("div", { "data-testid": "stats-item-value" }, value),
-    createElement("div", { "data-testid": "stats-item-title" }, title),
-    actions,
+    createElement("div", { "data-testid": "widget-stats-item-value" }, value),
+    createElement("div", { "data-testid": "widget-stats-item-title" }, title),
+    createElement("div", { "data-testid": "widget-stats-item-actions" }, actions),
   );
 }
 
 function MockEmptyState({ subtitle, title }: WidgetType.EmptyState.Props) {
   return createElement(
     "div",
-    { "data-testid": "empty-state" },
-    createElement("div", { "data-testid": "empty-state-title" }, title),
-    createElement("div", { "data-testid": "empty-state-subtitle" }, subtitle),
+    { "data-testid": "widget-empty-state" },
+    createElement("div", { "data-testid": "widget-empty-state-title" }, title),
+    createElement("div", { "data-testid": "widget-empty-state-subtitle" }, subtitle),
   );
 }
 
