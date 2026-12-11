@@ -215,9 +215,9 @@ function MockEmptyState({ subtitle, title }: WidgetType.EmptyState.Props) {
 }
 
 export const Widget = {
-  // The real Layout is an enum; its members are these strings, which the satisfies above checks one by one.
   List: Object.assign(MockList, {
     Item: MockListItem,
+    // The real Layout is an enum, which no object literal can satisfy. MockListLayout's satisfies checks each member.
     Layout: MockListLayout as unknown as typeof WidgetType.List.Layout,
   }),
   EmptyState: MockEmptyState,
