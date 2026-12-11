@@ -53,7 +53,7 @@ const ROW_EMPHASIS_COLORS: Record<RowEmphasis, { iconTintColor: Color; textColor
 };
 
 interface CardRow {
-  id: string;
+  id: EmptyCardRowId | FeatureRowId;
   text: string;
   emphasis: RowEmphasis;
   icon: Icon;
