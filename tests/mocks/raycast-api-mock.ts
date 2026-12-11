@@ -2,7 +2,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { createElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
-import type { Alert, Application, Toast as ToastType, PreferenceValues } from "@raycast/api";
+import type { Alert, Application, Toast as ToastType, PreferenceValues, Widget as WidgetType } from "@raycast/api";
 
 export const confirmAlert: Mock<(options: Alert.Options) => Promise<boolean>> = vi.fn(async () => false);
 
@@ -146,3 +146,41 @@ export const Icon = {
   Download: "Download",
   Gear: "Gear",
 } as const;
+
+function MockStats({ actions, children, isLoading }: WidgetType.Stats.Props) {
+  return createElement(
+    "div",
+    { "data-testid": "widget-stats", "data-loading": isLoading ? "true" : "false" },
+    children,
+    actions,
+  );
+}
+
+function MockStatsItem({ actions, id, isStale, title, tooltip, value }: WidgetType.Stats.Item.Props) {
+  return createElement(
+    "div",
+    {
+      "data-testid": "stats-item",
+      "data-item-id": id,
+      "data-stale": isStale ? "true" : "false",
+      "data-tooltip": tooltip,
+    },
+    createElement("div", { "data-testid": "stats-item-value" }, value),
+    createElement("div", { "data-testid": "stats-item-title" }, title),
+    actions,
+  );
+}
+
+function MockEmptyState({ subtitle, title }: WidgetType.EmptyState.Props) {
+  return createElement(
+    "div",
+    { "data-testid": "empty-state" },
+    createElement("div", { "data-testid": "empty-state-title" }, title),
+    createElement("div", { "data-testid": "empty-state-subtitle" }, subtitle),
+  );
+}
+
+export const Widget = {
+  Stats: Object.assign(MockStats, { Item: MockStatsItem }),
+  EmptyState: MockEmptyState,
+} satisfies Pick<typeof WidgetType, "Stats" | "EmptyState">;
