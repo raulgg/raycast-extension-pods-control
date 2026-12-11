@@ -25,3 +25,8 @@ export interface CliInterruptedPayload {
  * Command-specific state fields are null when unavailable or on errors.
  */
 export type CliPayload = CliResourcePayload | CliInterruptedPayload;
+
+export function deviceNameFromPayload(payload: CliPayload | null): string | null {
+  const device = payload?.device;
+  return typeof device === "string" && device.length > 0 ? device : null;
+}

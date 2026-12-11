@@ -9,14 +9,34 @@ const dependencies = {
   features: [],
   commands: ["features"],
   cli: ["features"],
-  controls: ["features", "cli", "commands", "feedback", "setup", "subtitles"],
-  status: ["features", "cli", "commands", "feedback", "subtitles"],
-  subtitles: ["features", "cli", "commands"],
+  controls: ["features", "cli", "commands", "confirmed-state", "feedback", "setup", "subtitles"],
+  status: ["features", "cli", "commands", "confirmed-state", "feedback", "subtitles"],
+  subtitles: ["features", "cli", "commands", "confirmed-state"],
+  "confirmed-state": ["features", "cli"],
   setup: ["cli", "commands", "feedback", "homebrew"],
   homebrew: [],
   feedback: [],
 };
 const folders = Object.keys(dependencies);
+
+const CONFIRMED_STATE_CLI_MESSAGE = "confirmed-state may import only cli/errors.ts and cli/types.ts from cli.";
+const CHILD_PROCESS_MESSAGE = "This folder must never run the CLI or other child processes.";
+
+// Limits on top of the folder dependencies, as relative-import zones and matching @/ alias rules.
+const fileRestrictions = {
+  "confirmed-state": {
+    zones: [
+      {
+        target: "./src/confirmed-state",
+        from: "./src/cli",
+        except: ["./errors.ts", "./types.ts"],
+        message: CONFIRMED_STATE_CLI_MESSAGE,
+      },
+    ],
+    paths: ["child_process", "node:child_process"].map((name) => ({ name, message: CHILD_PROCESS_MESSAGE })),
+    patterns: [{ group: ["@/cli/*", "!@/cli/errors", "!@/cli/types"], message: CONFIRMED_STATE_CLI_MESSAGE }],
+  },
+};
 
 function forbiddenFolders(folder) {
   return folders.filter((candidate) => candidate !== folder && !dependencies[folder].includes(candidate));
@@ -24,11 +44,13 @@ function forbiddenFolders(folder) {
 
 // The Node resolver handles relative imports. Mirror boundaries for the TS @/ alias.
 function restrictedImports(folder, pure = false) {
+  const restrictions = fileRestrictions[folder];
   return [
     "error",
     {
-      paths: pure ? builtinModules : [],
+      paths: [...(pure ? builtinModules : []), ...(restrictions?.paths ?? [])],
       patterns: [
+        ...(restrictions?.patterns ?? []),
         {
           group: forbiddenFolders(folder).flatMap((candidate) => [`@/${candidate}`, `@/${candidate}/**`]),
           message: `Keep ${folder} dependencies within its documented responsibilities.`,
@@ -80,6 +102,7 @@ export default defineConfig([
               from: ["./src/*.ts", "./src/*.tsx"],
               message: "Feature modules must not import Raycast entrypoints.",
             },
+            ...Object.values(fileRestrictions).flatMap((restrictions) => restrictions.zones),
           ],
         },
       ],
