@@ -168,6 +168,7 @@ test("re-reads the store when a watch event names its file, and not for another 
 
   // Then
   expect(view.statValues()).toEqual(["Noise Cancellation ●", "Off ○̸"]);
+  expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 });
 
 test("shows a store written between the first render's read and the start of the watch", async () => {
@@ -224,6 +225,7 @@ test("offers Open Extension Settings after this widget refresh finds Refresh Pod
     "Toggle Conversation Awareness",
     "Open Extension Settings",
   ]);
+  expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 
   // When
   await view.clickCardAction("Open Extension Settings");
