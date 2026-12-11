@@ -1,6 +1,6 @@
 # Pods Control
 
-A Raycast extension that reads and changes the listening mode and Conversation Awareness of connected AirPods or Beats, and shows the confirmed state in command subtitles.
+A Raycast extension that reads and changes the listening mode and Conversation Awareness of connected AirPods or Beats, and shows the confirmed state in command subtitles and the Pods Status widget.
 
 ## Device
 
@@ -108,28 +108,28 @@ The subtitle of Cycle Listening Mode or Toggle Conversation Awareness, showing t
 _Avoid_: control subtitle
 
 **Status subtitle**:
-The subtitle of Pods Status, combining the confirmed listening mode and Conversation Awareness.
+The subtitle of Refresh Pods Status, combining the confirmed listening mode and Conversation Awareness.
 _Avoid_: combined subtitle
 
 **Default subtitle**:
 The subtitle "Pods Control", shown when a command has no confirmed state to display.
 
 **Status refresh**:
-Reading the device's state and updating every subtitle and the Status widget with the result. This is what Pods Status is for.
+Reading the device's state and updating every subtitle and the Pods Status widget with the result. This is what Refresh Pods Status is for.
 _Avoid_: refresh (alone), status read, status update, sync
 
 ## Widget
 
-**Status widget**:
+**Pods Status widget**:
 The Raycast widget that shows the device's confirmed listening mode and Conversation Awareness.
-_Avoid_: device widget, Pods widget, Status template (Raycast's Status template is a kind of card, not this widget)
+_Avoid_: Status widget, device widget, Pods widget, Status template (Raycast's Status template is a kind of card, not this widget)
 
 **Card**:
-What the Status widget shows in Root Search.
+What the Pods Status widget shows in Root Search.
 _Avoid_: tile, panel
 
 **Widget refresh**:
-One run of the Status widget by Raycast, which updates its card.
+One run of the Pods Status widget by Raycast, which updates its card.
 _Avoid_: refresh (alone), widget run, widget update
 
 ## CLI
