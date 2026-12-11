@@ -60,6 +60,8 @@ function useConfirmedStateStore(): ConfirmedStateStore {
         if (fileName === CONFIRMED_STATE_FILE_NAME) setStore(readConfirmedStateStore());
       });
       watcher.on("error", (error) => console.error("Failed to watch the last confirmed state", error));
+      // A write can land between the first render's read and the start of the watch.
+      setStore(readConfirmedStateStore());
       return () => watcher.close();
     } catch (error) {
       console.error("Failed to watch the last confirmed state", error);

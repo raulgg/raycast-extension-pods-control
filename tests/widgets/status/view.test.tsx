@@ -47,11 +47,15 @@ function confirmedStore(listeningMode: "transparency" | "noise-cancellation", co
   } satisfies ConfirmedStateStore;
 }
 
-/** Replaces `fs.watch` with a watcher the test triggers by file name. */
-function stubFolderWatch() {
+/**
+ * Replaces `fs.watch` with a watcher the test triggers by file name. `beforeWatchStarts` runs as the widget
+ * starts its watch, before any event can reach it.
+ */
+function stubFolderWatch(beforeWatchStarts?: () => void) {
   const close = vi.fn();
   let notify: ((eventType: string, fileName: string | null) => void) | undefined;
   vi.mocked(watch).mockImplementation(((_path: string, listener: typeof notify) => {
+    beforeWatchStarts?.();
     notify = listener;
     return { close, on: vi.fn() } as unknown as FSWatcher;
   }) as unknown as typeof watch);
@@ -161,6 +165,22 @@ test("re-reads the store when a watch event names its file, and not for another 
 
   // When
   await folderWatch.emit("confirmed-state.json");
+
+  // Then
+  expect(view.statValues()).toEqual(["Noise Cancellation ●", "Off ○̸"]);
+});
+
+test("shows a store written between the first render's read and the start of the watch", async () => {
+  // Given
+  using support = createSupportDirectory();
+  writeStore(support.path, confirmedStore("transparency", "on"));
+  stubFolderWatch(() => writeStore(support.path, confirmedStore("noise-cancellation", "off")));
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  vi.mocked(launchCommand).mockResolvedValue();
+  using view = createWidgetView();
+
+  // When
+  await view.render();
 
   // Then
   expect(view.statValues()).toEqual(["Noise Cancellation ●", "Off ○̸"]);
