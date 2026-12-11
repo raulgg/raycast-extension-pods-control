@@ -87,6 +87,22 @@ test.each([
     expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
   },
   {
+    name: "one read found Not connected and the other failed in the same read",
+    givenStore: () =>
+      store(unconfirmedRecord("not-connected", 30, "transparency"), unconfirmedRecord("read-failed", 30, "on")),
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: false,
+    expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
+  },
+  {
+    name: "one read found Not connected and the other Unavailable in the same read",
+    givenStore: () =>
+      store(unconfirmedRecord("not-connected", 30, "transparency"), unconfirmedRecord("unavailable", 30, "on")),
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: false,
+    expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
+  },
+  {
     name: "Multiple devices connected is newer than Not connected",
     givenStore: () =>
       store(unconfirmedRecord("not-connected", 60), unconfirmedRecord("multiple-devices-connected", 30)),
@@ -117,6 +133,13 @@ test.each([
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
     expected: { state: "no-value-to-show", actions: ["refresh-pods-status", "manage-cli"] },
+  },
+  {
+    name: "both reads failed with nothing confirmed before while Refresh Pods Status is turned off",
+    givenStore: () => store(unconfirmedRecord("read-failed", 30), unconfirmedRecord("read-failed", 30)),
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: true,
+    expected: { state: "no-value-to-show", actions: ["open-extension-settings", "manage-cli"] },
   },
   {
     name: "Listening Mode's read failed with nothing confirmed and Conversation Awareness was never read",
