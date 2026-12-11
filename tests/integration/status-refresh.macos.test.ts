@@ -1,3 +1,5 @@
+import { mkdirSync } from "fs";
+import { join } from "path";
 import { Clipboard, launchCommand, LaunchType, showToast, Toast, updateCommandMetadata } from "@raycast/api";
 import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
@@ -620,6 +622,25 @@ test.skipIf(process.platform !== "darwin")(
       latestReadOutcome: null,
       deviceName: "AirPods Pro",
     });
+  },
+);
+
+test.skipIf(process.platform !== "darwin")(
+  "still publishes the status subtitle when the last confirmed state can't be recorded",
+  async () => {
+    // Given
+    using supportDirectory = createSupportDirectory();
+    mkdirSync(join(supportDirectory.path, "confirmed-state.json"));
+    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({ state: "transparency", deviceName: "AirPods Pro" });
+    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "off", deviceName: "AirPods Pro" });
+    expectConsoleError(
+      "Failed to record the last confirmed state",
+      expect.objectContaining({ code: "EISDIR", syscall: "rename" }),
+    );
+    // When
+    await refreshStatus();
+    // Then
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Transparency ○ · CA ○̸" });
   },
 );
 

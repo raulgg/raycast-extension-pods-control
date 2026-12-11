@@ -1,5 +1,7 @@
-import { readdirSync } from "fs";
+import { mkdirSync, readdirSync } from "fs";
+import { join } from "path";
 import { expect, test, vi } from "vitest";
+import { expectConsoleError } from "../console";
 import { fakeTimers } from "../fixtures/fake-timers";
 import { createSupportDirectory } from "../fixtures/support-directory";
 import { CliError, type CliErrorCode } from "@/cli/errors";
@@ -126,5 +128,22 @@ test("a write leaves no temporary file behind", () => {
   recordFeatureReads({ listeningMode: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } } });
   recordFeatureReads({ conversationAwareness: { status: "rejected", reason: new CliError("unavailable") } });
   // Then
+  expect(readdirSync(support.path)).toEqual(["confirmed-state.json"]);
+});
+
+test("a failed write is logged and never throws", () => {
+  // Given
+  using support = createSupportDirectory();
+  mkdirSync(join(support.path, "confirmed-state.json"));
+  expectConsoleError(
+    "Failed to record the last confirmed state",
+    expect.objectContaining({ code: "EISDIR", syscall: "rename" }),
+  );
+  // When
+  const recordReads = () =>
+    recordFeatureReads({ listeningMode: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } } });
+  // Then
+  expect(recordReads).not.toThrow();
+  expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
   expect(readdirSync(support.path)).toEqual(["confirmed-state.json"]);
 });
