@@ -142,32 +142,66 @@ const MockAction = Object.assign(
 export const Action = MockAction;
 
 export const Icon = {
+  Airpods: "Airpods",
   ArrowClockwise: "ArrowClockwise",
+  Clock: "Clock",
   Download: "Download",
   Gear: "Gear",
+  SpeechBubble: "SpeechBubble",
+  Waveform: "Waveform",
 } as const;
 
-function MockStats({ actions, children, isLoading }: WidgetType.Stats.Props) {
+export const Color = {
+  PrimaryText: "raycast-primary-text",
+  SecondaryText: "raycast-secondary-text",
+} as const;
+
+type WidgetListItemIcon = WidgetType.List.Item.Props["icon"];
+
+function readIconTooltip(icon: WidgetListItemIcon): string | undefined {
+  return typeof icon === "object" && icon !== null && "tooltip" in icon ? icon.tooltip : undefined;
+}
+
+function readTextValue(text: WidgetType.Text | undefined): string | undefined {
+  return typeof text === "object" ? text.value : text;
+}
+
+function readTextColor(text: WidgetType.Text | undefined): string | undefined {
+  return typeof text === "object" && typeof text.color === "string" ? text.color : undefined;
+}
+
+const MockListLayout = {
+  Tiles: "tiles",
+  Rows: "rows",
+} as const satisfies { [Name in keyof typeof WidgetType.List.Layout]: `${(typeof WidgetType.List.Layout)[Name]}` };
+
+function MockList({ actions, children, isLoading, layout }: WidgetType.List.Props) {
   return createElement(
     "div",
-    { "data-testid": "widget-stats", "data-loading": isLoading ? "true" : "false" },
+    { "data-testid": "widget-list", "data-loading": isLoading ? "true" : "false", "data-layout": layout },
     children,
-    createElement("div", { "data-testid": "widget-stats-actions" }, actions),
+    createElement("div", { "data-testid": "widget-list-actions" }, actions),
   );
 }
 
-function MockStatsItem({ actions, id, isStale, title, tooltip, value }: WidgetType.Stats.Item.Props) {
+function MockListItem({ accessories, actions, icon, id, subtitle, title }: WidgetType.List.Item.Props) {
   return createElement(
     "div",
-    {
-      "data-testid": "widget-stats-item",
-      "data-item-id": id,
-      "data-stale": isStale ? "true" : "false",
-      "data-tooltip": tooltip,
-    },
-    createElement("div", { "data-testid": "widget-stats-item-value" }, value),
-    createElement("div", { "data-testid": "widget-stats-item-title" }, title),
-    createElement("div", { "data-testid": "widget-stats-item-actions" }, actions),
+    { "data-testid": "widget-list-item", "data-item-id": id, "data-icon-tooltip": readIconTooltip(icon) },
+    createElement("div", { "data-testid": "widget-list-item-title" }, title),
+    createElement(
+      "div",
+      { "data-testid": "widget-list-item-subtitle", "data-color": readTextColor(subtitle) },
+      readTextValue(subtitle),
+    ),
+    accessories?.map((accessory, index) =>
+      createElement(
+        "div",
+        { key: index, "data-testid": "widget-list-item-accessory", "data-tooltip": accessory.tooltip },
+        readTextValue(accessory.text),
+      ),
+    ),
+    createElement("div", { "data-testid": "widget-list-item-actions" }, actions),
   );
 }
 
@@ -181,6 +215,10 @@ function MockEmptyState({ subtitle, title }: WidgetType.EmptyState.Props) {
 }
 
 export const Widget = {
-  Stats: Object.assign(MockStats, { Item: MockStatsItem }),
+  // The real Layout is an enum; its members are these strings, which the satisfies above checks one by one.
+  List: Object.assign(MockList, {
+    Item: MockListItem,
+    Layout: MockListLayout as unknown as typeof WidgetType.List.Layout,
+  }),
   EmptyState: MockEmptyState,
-} satisfies Pick<typeof WidgetType, "Stats" | "EmptyState">;
+} satisfies Pick<typeof WidgetType, "List" | "EmptyState">;
