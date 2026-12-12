@@ -7,6 +7,7 @@
     "prepare": "husky",
     "dev": "npm --prefix extension run dev",
     "build": "npm --prefix extension run build",
+    "check": "npm run build && npm test && npm run type-check && npm run lint && npm run format:check",
     "publish": "npm --prefix extension run publish --",
     "pull-contributions": "cd extension && npx @raycast/api@latest pull-contributions",
     "test": "vitest run",
