@@ -23,7 +23,7 @@ Control AirPods and Beats listening modes (Off, Transparency, Adaptive, Noise Ca
 | **Set to Transparency**           | Sets listening mode to Transparency.                                                                                           |
 | **Set to Adaptive**               | Sets listening mode to Adaptive.                                                                                               |
 | **Set to Off**                    | Sets listening mode to Off.                                                                                                    |
-| **Cycle Listening Mode**          | Switch between listening modes you enable in the command's preferences. Skips modes your device does not support.              |
+| **Cycle Listening Mode**          | Cycle through the listening modes you enable in the command's preferences. Skips modes your device does not support.           |
 | **Toggle Conversation Awareness** | Turn Conversation Awareness On and Off. Requires a device that supports the feature.                                           |
 | **Refresh Pods Status**           | Reads the device so command subtitles and the Pods Status widget show the confirmed listening mode and Conversation Awareness. |
 | **Manage CLI**                    | Install, update, or repair the CLI. Every screen outlines the following action and supplies it.                                |
@@ -37,7 +37,7 @@ Both commands are disabled by default since support is not universal. Enable the
 - **Set to Adaptive** requires a model that supports Adaptive.
 - **Set to Off** requires Off Listening Mode on inside device settings.
 
-### See the current state at a glance
+### See the confirmed state at a glance
 
 **Cycle Listening Mode**, **Toggle Conversation Awareness**, plus **Refresh Pods Status** surface the macOS-confirmed state inside their subtitles. Activate the background refresh in the **Refresh Pods Status** command to automatically refresh those subtitles every minute. The **Pods Status widget** shows the same state on a card.
 
@@ -51,9 +51,11 @@ The card shows the device's name, then its confirmed **Listening Mode** and **Co
 
 - **Unavailable**: macOS doesn't expose that feature right now, for example Conversation Awareness while the device isn't the audio output.
 - **A clock at the end of a row**: the value may be out of date, because the latest read failed or Refresh Pods Status is turned off. Hover over the clock to see when the value was confirmed and why.
-- **—**: the latest read failed, and there's no earlier value to show.
+- **—**: there's no confirmed value yet, or the latest read failed and there's no earlier value to show.
 
-The card updates within a second or two after a command changes a feature. Each time Raycast shows the card, it has **Refresh Pods Status** read the device in the background, so keep that command turned on.
+If no device is connected, or several are, the card shows **Not connected** or **Multiple devices** instead, with a row that opens **Bluetooth Settings**. If the CLI isn't installed or Refresh Pods Status is turned off, the card says so, with a row that opens **Manage CLI** or **Extension Settings**.
+
+The card updates within a second or two after a command changes a feature. When Raycast refreshes the card, it has **Refresh Pods Status** read the device in the background, unless a read finished in the last 10 seconds, so keep that command turned on.
 
 ### Actions
 
@@ -76,7 +78,7 @@ Open **Manage CLI**. It detects unlinked or incomplete Homebrew installs and an 
 
 ### "Not connected"
 
-**Refresh Pods Status** reports **Not connected** if no AirPods or Beats are connected. Connect your device to your Mac. If several compatible devices are connected, disconnect the extras as the extension does not choose between devices.
+**Refresh Pods Status** and the Pods Status widget report **Not connected** if no AirPods or Beats are connected. Connect your device to your Mac. If several compatible devices are connected, disconnect the extras as the extension does not choose between devices.
 
 ### Adaptive or Conversation Awareness is not supported
 
