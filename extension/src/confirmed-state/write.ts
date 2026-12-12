@@ -6,11 +6,11 @@ import { deviceNameFromPayload } from "../cli/types";
 import {
   CONFIRMED_STATE_FORMAT_VERSION,
   confirmedStateFilePath,
-  readConfirmedStateStore,
   type ConfirmedStateStore,
   type FeatureRecord,
   type ReadOutcome,
-} from "./read";
+} from "./format";
+import { readConfirmedStateStore } from "./read";
 import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
 
 /** A feature's read: its confirmed state, or the error the read threw. */

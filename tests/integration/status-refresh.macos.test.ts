@@ -4,9 +4,10 @@ import { Clipboard, launchCommand, LaunchType, showToast, Toast, updateCommandMe
 import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
 import { createSupportDirectory } from "../fixtures/support-directory";
+import type { ConfirmedStateStore } from "@/confirmed-state/format";
 import * as PodsControlCli from "@/cli/client";
 import { CliError } from "@/cli/errors";
-import { readConfirmedStateStore, type ConfirmedStateStore } from "@/confirmed-state/read";
+import { readConfirmedStateStore } from "@/confirmed-state/read";
 import { refreshStatus, resetStatusSubtitles, runStatusRefresh } from "@/status/refresh";
 import * as Coordination from "@/subtitles/coordination";
 

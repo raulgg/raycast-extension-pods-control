@@ -21,7 +21,7 @@ Pods Control has eight Raycast command entrypoints in `extension/src/`. Keep tho
 | Understand setup detection or installation                    | `extension/src/setup/detection.ts`, `developer-tools.ts`, `latest-release.ts`, `installation.ts`                   |
 | Understand the pre-command CLI check                          | `extension/src/setup/guard.ts`, `navigation.ts`                                                                    |
 | Understand Homebrew termination and locking                   | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                             |
-| Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/read.ts`, `write.ts`                                                                |
+| Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/format.ts`, `read.ts`, `write.ts`                                                   |
 | Change state labels or symbols                                | `extension/src/features/presentation.ts`                                                                           |
 | Change control toasts or error actions                        | `extension/src/feedback/`                                                                                          |
 
@@ -55,7 +55,7 @@ flowchart TD
   Status --> Domain
   Subtitles --> Domain
   Client --> Domain
-  Controls --> ConfirmedState[confirmed-state: read, write]
+  Controls --> ConfirmedState[confirmed-state: format, read, write]
   Status --> ConfirmedState
   Subtitles --> ConfirmedState
   ConfirmedState --> Protocol
@@ -72,7 +72,7 @@ ESLint enforces these boundaries for production code. Keep `extension/eslint.con
 - `features/` holds the tokens and labels for the features of the connected device (listening mode and Conversation Awareness). It has no Raycast or Node dependencies.
 - `cli/` owns the external CLI contract and execution. It never imports setup, controls, status, subtitles, or feedback.
 - `subtitles/` reads state through the CLI client and publishes metadata. It never imports controls or status.
-- `confirmed-state/` owns the last confirmed state that the Pods Status widget shows. It depends only on `features/` and on `cli/errors.ts` and `cli/types.ts`. Only code that reads under the operation lock imports `write.ts`; the widget imports only `read.ts`.
+- `confirmed-state/` owns the last confirmed state that the Pods Status widget shows. It depends only on `features/` and on `cli/errors.ts` and `cli/types.ts`. Only code that reads under the operation lock imports `write.ts`; the widget imports only `format.ts` (the types and the file name) and `read.ts`.
 - `controls/` and `status/` coordinate their own workflows and talk to each other only through Raycast launches.
 - `setup/` owns CLI detection, install, update, and recovery. `homebrew/` owns command execution, OS locks, and supervisor cleanup.
 - `feedback/` owns shared Raycast feedback primitives and has no feature dependencies.
