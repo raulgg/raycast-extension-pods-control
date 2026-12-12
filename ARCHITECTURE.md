@@ -58,7 +58,7 @@ flowchart TD
   Controls --> ConfirmedState[confirmed-state: format, read, write]
   Status --> ConfirmedState
   Subtitles --> ConfirmedState
-  ConfirmedState --> Protocol
+  ConfirmedState --> CliContract[cli/types and errors]
 ```
 
 Raycast metadata updates apply in the executing command's context. Set commands therefore delegate to Cycle Listening Mode, and the status command dispatches confirmed values back to the feature commands. Preserve these launches when reorganizing files.
