@@ -2,7 +2,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { createElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
-import type { Alert, Application, Toast as ToastType, PreferenceValues } from "@raycast/api";
+import type { Alert, Application, Toast as ToastType, PreferenceValues, Widget as WidgetType } from "@raycast/api";
 
 export const confirmAlert: Mock<(options: Alert.Options) => Promise<boolean>> = vi.fn(async () => false);
 
@@ -142,7 +142,77 @@ const MockAction = Object.assign(
 export const Action = MockAction;
 
 export const Icon = {
+  Airpods: "Airpods",
   ArrowClockwise: "ArrowClockwise",
+  Bluetooth: "Bluetooth",
+  Clock: "Clock",
   Download: "Download",
   Gear: "Gear",
+  SpeechBubble: "SpeechBubble",
+  Terminal: "Terminal",
+  Warning: "Warning",
+  Waveform: "Waveform",
 } as const;
+
+export const Color = {
+  Orange: "raycast-orange",
+  PrimaryText: "raycast-primary-text",
+  SecondaryText: "raycast-secondary-text",
+} as const;
+
+type WidgetListItemIcon = WidgetType.List.Item.Props["icon"];
+
+function readIconTooltip(icon: WidgetListItemIcon): string | undefined {
+  return typeof icon === "object" && icon !== null && "tooltip" in icon ? icon.tooltip : undefined;
+}
+
+function readTextValue(text: WidgetType.Text | undefined): string | undefined {
+  return typeof text === "object" ? text.value : text;
+}
+
+function readTextColor(text: WidgetType.Text | undefined): string | undefined {
+  return typeof text === "object" && typeof text.color === "string" ? text.color : undefined;
+}
+
+const MockListLayout = {
+  Tiles: "tiles",
+  Rows: "rows",
+} as const satisfies { [Name in keyof typeof WidgetType.List.Layout]: `${(typeof WidgetType.List.Layout)[Name]}` };
+
+function MockList({ actions, children, isLoading, layout }: WidgetType.List.Props) {
+  return createElement(
+    "div",
+    { "data-testid": "widget-list", "data-loading": isLoading ? "true" : "false", "data-layout": layout },
+    children,
+    createElement("div", { "data-testid": "widget-list-actions" }, actions),
+  );
+}
+
+function MockListItem({ accessories, actions, icon, id, subtitle, title }: WidgetType.List.Item.Props) {
+  return createElement(
+    "div",
+    { "data-testid": "widget-list-item", "data-item-id": id, "data-icon-tooltip": readIconTooltip(icon) },
+    createElement("div", { "data-testid": "widget-list-item-title" }, title),
+    createElement(
+      "div",
+      { "data-testid": "widget-list-item-subtitle", "data-color": readTextColor(subtitle) },
+      readTextValue(subtitle),
+    ),
+    accessories?.map((accessory, index) =>
+      createElement(
+        "div",
+        { key: index, "data-testid": "widget-list-item-accessory", "data-tooltip": accessory.tooltip },
+        readTextValue(accessory.text),
+      ),
+    ),
+    createElement("div", { "data-testid": "widget-list-item-actions" }, actions),
+  );
+}
+
+export const Widget = {
+  List: Object.assign(MockList, {
+    Item: MockListItem,
+    // The real Layout is an enum, which no object literal can satisfy. MockListLayout's satisfies checks each member.
+    Layout: MockListLayout as unknown as typeof WidgetType.List.Layout,
+  }),
+} satisfies Pick<typeof WidgetType, "List">;
