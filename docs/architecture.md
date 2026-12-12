@@ -10,11 +10,38 @@ Entry points route Raycast launches. `commands/` defines the vocabulary shared b
 
 `setup/` owns CLI setup. `homebrew/` supervises installation separately from ordinary CLI calls because it must keep an installation exclusive through process cleanup.
 
+Arrows point from a folder to a dependency it imports. Only the main paths are shown.
+
+```mermaid
+flowchart TD
+    Controls["controls/"] --> Setup["setup/"]
+    Setup --> Brew["homebrew/"]
+    Setup --> CLI["cli/"]
+    Controls --> CLI
+    Status["status/"] --> CLI
+    Controls --> Subtitles["subtitles/"]
+    Status --> Subtitles
+    Controls --> Store["confirmed-state/"]
+    Status --> Store
+    Widget["widgets/"] --> Store
+```
+
 ## Sharing confirmed state
 
 Commands can overlap. `subtitles/` coordinates device operations and publication so a delayed result cannot supersede a newer one.
 
 `confirmed-state/` shares the last confirmed state across launches. The Pods Status widget renders that state and requests work through commands. This keeps device access independent of rendering.
+
+```mermaid
+flowchart LR
+    Widget[Pods Status widget] -. requests a read .-> Refresh[Status refresh]
+    CLI -->|Device results| Refresh
+    Refresh -->|Record results| Store[(Confirmed state)]
+    Store -->|Last confirmed state| Widget
+    Refresh -->|Publish| Status[Status subtitle]
+    Refresh -->|Results and revision| Commands[Feature commands]
+    Commands -->|Publish if current| Subtitles[Feature subtitles]
+```
 
 ## Dependencies
 
