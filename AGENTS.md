@@ -1,23 +1,11 @@
 # Agent instructions
 
-## Glossary
+- [Glossary](GLOSSARY.md): use these terms throughout and clarify conflicts with the user.
+- [Contributing](CONTRIBUTING.md): scope and process. Follow the [Docs policy](CONTRIBUTING.md#docs).
+- [Architecture](docs/architecture.md): responsibilities and design decisions.
+- [Testing](docs/testing.md): test conventions and manual checks.
+- [User guide](extension/README.md): Raycast Store instructions.
+- [Changelog](extension/CHANGELOG.md): user-facing changes.
 
-[GLOSSARY.md](GLOSSARY.md) defines the project's terms. Use them in everything you write: replies to the user, code, comments, user-facing copy, docs, commits, and pull requests. Do not use the words a term lists under _Avoid_.
-
-- When the user uses a word that conflicts with the glossary, say so and ask which meaning they intend.
-- When a word is vague or has more than one meaning, propose a precise term.
-- When the user describes how something works, check that the code agrees, and raise any contradiction.
-- When a term is agreed, update `GLOSSARY.md` right away. An entry has a short definition and the words to avoid. Keep implementation details out.
-
-## Other docs
-
-Read these before changing the matching area:
-
-- [ARCHITECTURE.md](ARCHITECTURE.md): where code lives, dependency rules, and behavior contracts.
-- [TESTING.md](TESTING.md): test conventions and the commands to run before you finish.
-- [CONTRIBUTING.md](CONTRIBUTING.md): whether a change belongs in this extension or in the pods-control CLI.
-- [extension/README.md](extension/README.md): what Raycast Store users read on the extension's page. Keep it in sync with user-facing changes.
-
-## Layout
-
-`extension/` holds only what ships to the Raycast Store, plus a short `CONTRIBUTING.md` that points to the full guide. Tests, test tooling, and the other contributor docs stay at the repository root. Run every script from the repository root. `npm run dev`, `build`, `publish`, and `pull-contributions` run in `extension/` for you.
+Verify claims against the code. Don't restate enforced rules.
+Run `npm run check` from the development repository root before finishing.
