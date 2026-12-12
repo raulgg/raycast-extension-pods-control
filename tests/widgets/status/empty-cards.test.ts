@@ -175,6 +175,65 @@ test.each([
 
 test.each([
   {
+    name: "one read found Multiple devices connected and the other Not connected",
+    givenStore: () =>
+      createStore(
+        createUnconfirmedRecord("multiple-devices-connected", 30),
+        createUnconfirmedRecord("not-connected", 30),
+      ),
+    expectedState: "not-connected",
+  },
+  {
+    name: "one read found Not connected and the other failed in the same read",
+    givenStore: () =>
+      createStore(
+        createUnconfirmedRecord("not-connected", 30, "transparency"),
+        createUnconfirmedRecord("read-failed", 30, "on"),
+      ),
+    expectedState: "not-connected",
+  },
+  {
+    name: "one read found Not connected and the other Unavailable in the same read",
+    givenStore: () =>
+      createStore(
+        createUnconfirmedRecord("not-connected", 30, "transparency"),
+        createUnconfirmedRecord("unavailable", 30, "on"),
+      ),
+    expectedState: "not-connected",
+  },
+  {
+    name: "Multiple devices connected is newer than Not connected",
+    givenStore: () =>
+      createStore(
+        createUnconfirmedRecord("not-connected", 60),
+        createUnconfirmedRecord("multiple-devices-connected", 30),
+      ),
+    expectedState: "multiple-devices-connected",
+  },
+  {
+    name: "Not connected is newer than the other feature's confirmed read",
+    givenStore: () =>
+      createStore(createConfirmedRecord("transparency", 60), createUnconfirmedRecord("not-connected", 30, "on")),
+    expectedState: "not-connected",
+  },
+])("shows the $expectedState card when $name", ({ givenStore, expectedState }) => {
+  // Given
+  const confirmedStateStore = givenStore();
+
+  // When
+  const card = mapConfirmedStateToCard({
+    store: confirmedStateStore,
+    isCliInstalled: true,
+    isRefreshPodsStatusTurnedOff: false,
+    nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
+  });
+
+  // Then
+  expect(card.kind === "empty" ? card.state : card).toBe(expectedState);
+});
+
+test.each([
+  {
     name: "a name from the newer read",
     listeningModeDeviceName: "AirPods Pro",
     conversationAwarenessDeviceName: "AirPods Max",

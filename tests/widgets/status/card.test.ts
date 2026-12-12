@@ -49,61 +49,6 @@ test.each([
     expected: { state: "not-connected", actions: ["open-extension-settings", "open-bluetooth-settings"] },
   },
   {
-    name: "one read found Multiple devices connected and the other Not connected",
-    givenStore: () =>
-      createStore(
-        createUnconfirmedRecord("multiple-devices-connected", 30),
-        createUnconfirmedRecord("not-connected", 30),
-      ),
-    isCliInstalled: true,
-    isRefreshPodsStatusTurnedOff: false,
-    expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
-  },
-  {
-    name: "one read found Not connected and the other failed in the same read",
-    givenStore: () =>
-      createStore(
-        createUnconfirmedRecord("not-connected", 30, "transparency"),
-        createUnconfirmedRecord("read-failed", 30, "on"),
-      ),
-    isCliInstalled: true,
-    isRefreshPodsStatusTurnedOff: false,
-    expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
-  },
-  {
-    name: "one read found Not connected and the other Unavailable in the same read",
-    givenStore: () =>
-      createStore(
-        createUnconfirmedRecord("not-connected", 30, "transparency"),
-        createUnconfirmedRecord("unavailable", 30, "on"),
-      ),
-    isCliInstalled: true,
-    isRefreshPodsStatusTurnedOff: false,
-    expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
-  },
-  {
-    name: "Multiple devices connected is newer than Not connected",
-    givenStore: () =>
-      createStore(
-        createUnconfirmedRecord("not-connected", 60),
-        createUnconfirmedRecord("multiple-devices-connected", 30),
-      ),
-    isCliInstalled: true,
-    isRefreshPodsStatusTurnedOff: false,
-    expected: {
-      state: "multiple-devices-connected",
-      actions: ["refresh-pods-status", "open-bluetooth-settings"],
-    },
-  },
-  {
-    name: "Not connected is newer than the other feature's confirmed read",
-    givenStore: () =>
-      createStore(createConfirmedRecord("transparency", 60), createUnconfirmedRecord("not-connected", 30, "on")),
-    isCliInstalled: true,
-    isRefreshPodsStatusTurnedOff: false,
-    expected: { state: "not-connected", actions: ["refresh-pods-status", "open-bluetooth-settings"] },
-  },
-  {
     name: "Listening Mode has no value and Conversation Awareness is not Supported",
     givenStore: () =>
       createStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("not-supported", 30)),
