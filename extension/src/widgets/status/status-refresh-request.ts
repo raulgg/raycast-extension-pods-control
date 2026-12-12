@@ -1,7 +1,7 @@
 import { launchCommand, LaunchType } from "@raycast/api";
 import { PODS_STATUS_COMMAND_NAME } from "../../commands/names";
 import { isCommandTurnedOffError } from "./command-turned-off-error";
-import { hasLatestReadFinishedRecently } from "./store-queries";
+import { hasLatestReadFinishedRecently } from "./recent-read";
 import type { ConfirmedStateStore } from "../../confirmed-state/read";
 
 export type StatusRefreshRequestOutcome =
