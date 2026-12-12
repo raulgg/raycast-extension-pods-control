@@ -41,7 +41,7 @@ export async function runWithSubtitleOperation(
       try {
         await launchCommand({ name: PODS_STATUS_COMMAND_NAME, type: LaunchType.Background });
       } catch (error) {
-        console.error("Failed to launch Pods Status after control action", error);
+        console.error("Failed to launch Refresh Pods Status after control action", error);
       }
     }
   }

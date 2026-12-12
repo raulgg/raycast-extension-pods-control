@@ -120,7 +120,7 @@ test("preserves control success when the status command is disabled", async () =
   // Given
   const toast = stubControlWorkflow();
   const error = new Error("command disabled");
-  expectConsoleError("Failed to launch Pods Status after control action", error);
+  expectConsoleError("Failed to launch Refresh Pods Status after control action", error);
   vi.mocked(launchCommand).mockRejectedValueOnce(error);
   // When
   const result = runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
