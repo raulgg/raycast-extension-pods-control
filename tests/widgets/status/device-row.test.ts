@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import {
-  NOW_EPOCH_MILLISECONDS,
   createConfirmedRecord,
-  createStore,
+  createConfirmedStateStore,
   createUnconfirmedRecord,
-} from "../../fixtures/feature-records";
+} from "../../fixtures/confirmed-state-store";
+import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
 import type { ConversationAwarenessState, ListeningModes } from "@/features/types";
 import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
@@ -12,7 +12,7 @@ test.each([
   {
     name: "Listening Mode's read finished last",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createConfirmedRecord("transparency", 10, "AirPods Pro"),
         createConfirmedRecord("on", 60, "Beats Fit Pro"),
       ),
@@ -21,7 +21,7 @@ test.each([
   {
     name: "Conversation Awareness's read finished last",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createConfirmedRecord("transparency", 60, "AirPods Pro"),
         createConfirmedRecord("on", 10, "Beats Fit Pro"),
       ),
@@ -30,7 +30,7 @@ test.each([
   {
     name: "both reads finished at the same time",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createConfirmedRecord("transparency", 30, "AirPods Pro"),
         createConfirmedRecord("on", 30, "Beats Fit Pro"),
       ),
@@ -39,18 +39,21 @@ test.each([
   {
     name: "the newer read has no device name",
     givenStore: () =>
-      createStore(createConfirmedRecord("transparency", 60, "AirPods Pro"), createConfirmedRecord("on", 10, null)),
+      createConfirmedStateStore(
+        createConfirmedRecord("transparency", 60, "AirPods Pro"),
+        createConfirmedRecord("on", 10, null),
+      ),
     expectedDeviceRowText: "AirPods Pro",
   },
   {
     name: "only one feature has been read",
-    givenStore: () => createStore(null, createConfirmedRecord("on", 30, "Beats Fit Pro")),
+    givenStore: () => createConfirmedStateStore(null, createConfirmedRecord("on", 30, "Beats Fit Pro")),
     expectedDeviceRowText: "Beats Fit Pro",
   },
   {
     name: "neither read has a device name",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord<ListeningModes>("unavailable", 30, null, null),
         createUnconfirmedRecord<ConversationAwarenessState>("read-failed", 30, "on", null),
       ),
@@ -93,7 +96,7 @@ test.each([
   },
 ])("the device row showing $name offers Open Bluetooth Settings first", (scenario) => {
   // Given
-  const confirmedStateStore = createStore(
+  const confirmedStateStore = createConfirmedStateStore(
     createConfirmedRecord("transparency", 60, scenario.deviceName),
     createConfirmedRecord("on", 60, scenario.deviceName),
   );

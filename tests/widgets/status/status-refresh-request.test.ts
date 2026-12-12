@@ -1,12 +1,11 @@
 import { launchCommand } from "@raycast/api";
 import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../../console";
+import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
 import type { ConfirmedStateStore } from "@/confirmed-state/read";
 import { requestStatusRefreshForWidgetRefresh } from "@/widgets/status/status-refresh-request";
 
-const NOW_EPOCH_MILLISECONDS = 1_765_463_520_000;
-
-function storeWithLatestReadFinishedAt(latestReadFinishedAtEpochMilliseconds: number): ConfirmedStateStore {
+function createStoreWithLatestReadFinishedAt(latestReadFinishedAtEpochMilliseconds: number): ConfirmedStateStore {
   return {
     listeningMode: {
       lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: NOW_EPOCH_MILLISECONDS - 600_000 },
@@ -32,13 +31,13 @@ test.each([
   },
   {
     name: "the latest read finished 10 s ago",
-    givenStore: () => storeWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 10_000),
+    givenStore: () => createStoreWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 10_000),
     expectedLaunches: [[{ name: "pods-status", type: "background" }]],
     expectedRequestOutcome: "finished",
   },
   {
     name: "the latest read finished 9.999 s ago",
-    givenStore: () => storeWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 9_999),
+    givenStore: () => createStoreWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 9_999),
     expectedLaunches: [],
     expectedRequestOutcome: "skipped-after-recent-read",
   },

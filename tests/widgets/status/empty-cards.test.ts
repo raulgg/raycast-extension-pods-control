@@ -1,17 +1,18 @@
 import { expect, test } from "vitest";
 import {
-  NOW_EPOCH_MILLISECONDS,
   createConfirmedRecord,
-  createStore,
+  createConfirmedStateStore,
   createUnconfirmedRecord,
-} from "../../fixtures/feature-records";
+} from "../../fixtures/confirmed-state-store";
+import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
 import type { ConversationAwarenessState, ListeningModes } from "@/features/types";
 import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
 test.each([
   {
     name: "CLI not installed",
-    givenStore: () => createStore(createConfirmedRecord("transparency", 30), createConfirmedRecord("on", 30)),
+    givenStore: () =>
+      createConfirmedStateStore(createConfirmedRecord("transparency", 30), createConfirmedRecord("on", 30)),
     isCliInstalled: false,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
@@ -25,7 +26,7 @@ test.each([
   },
   {
     name: "Reading status…",
-    givenStore: () => createStore(null, null),
+    givenStore: () => createConfirmedStateStore(null, null),
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
@@ -36,7 +37,7 @@ test.each([
   },
   {
     name: "Refresh Pods Status is turned off",
-    givenStore: () => createStore(null, null),
+    givenStore: () => createConfirmedStateStore(null, null),
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
@@ -51,7 +52,10 @@ test.each([
   {
     name: "Not connected",
     givenStore: () =>
-      createStore(createUnconfirmedRecord("not-connected", 30), createUnconfirmedRecord("not-connected", 30)),
+      createConfirmedStateStore(
+        createUnconfirmedRecord("not-connected", 30),
+        createUnconfirmedRecord("not-connected", 30),
+      ),
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
@@ -66,7 +70,10 @@ test.each([
   {
     name: "Not connected while Refresh Pods Status is turned off",
     givenStore: () =>
-      createStore(createUnconfirmedRecord("not-connected", 30), createUnconfirmedRecord("not-connected", 30)),
+      createConfirmedStateStore(
+        createUnconfirmedRecord("not-connected", 30),
+        createUnconfirmedRecord("not-connected", 30),
+      ),
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
@@ -81,7 +88,7 @@ test.each([
   {
     name: "Multiple devices connected",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord("multiple-devices-connected", 30),
         createUnconfirmedRecord("multiple-devices-connected", 30),
       ),
@@ -99,7 +106,7 @@ test.each([
   {
     name: "Multiple devices connected while Refresh Pods Status is turned off",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord("multiple-devices-connected", 30),
         createUnconfirmedRecord("multiple-devices-connected", 30),
       ),
@@ -117,7 +124,7 @@ test.each([
   {
     name: "Couldn't read status",
     givenStore: () =>
-      createStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
+      createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
@@ -133,7 +140,7 @@ test.each([
   {
     name: "Couldn't read status while Refresh Pods Status is turned off",
     givenStore: () =>
-      createStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
+      createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
@@ -177,7 +184,7 @@ test.each([
   {
     name: "one read found Multiple devices connected and the other Not connected",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord("multiple-devices-connected", 30),
         createUnconfirmedRecord("not-connected", 30),
       ),
@@ -186,7 +193,7 @@ test.each([
   {
     name: "one read found Not connected and the other failed in the same read",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord("not-connected", 30, "transparency"),
         createUnconfirmedRecord("read-failed", 30, "on"),
       ),
@@ -195,7 +202,7 @@ test.each([
   {
     name: "one read found Not connected and the other Unavailable in the same read",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord("not-connected", 30, "transparency"),
         createUnconfirmedRecord("unavailable", 30, "on"),
       ),
@@ -204,7 +211,7 @@ test.each([
   {
     name: "Multiple devices connected is newer than Not connected",
     givenStore: () =>
-      createStore(
+      createConfirmedStateStore(
         createUnconfirmedRecord("not-connected", 60),
         createUnconfirmedRecord("multiple-devices-connected", 30),
       ),
@@ -213,7 +220,10 @@ test.each([
   {
     name: "Not connected is newer than the other feature's confirmed read",
     givenStore: () =>
-      createStore(createConfirmedRecord("transparency", 60), createUnconfirmedRecord("not-connected", 30, "on")),
+      createConfirmedStateStore(
+        createConfirmedRecord("transparency", 60),
+        createUnconfirmedRecord("not-connected", 30, "on"),
+      ),
     expectedState: "not-connected",
   },
 ])("shows the $expectedState card when $name", ({ givenStore, expectedState }) => {
@@ -247,7 +257,7 @@ test.each([
   },
 ])("the Couldn't read status card's device row shows the device when the store has $name", (scenario) => {
   // Given
-  const confirmedStateStore = createStore(
+  const confirmedStateStore = createConfirmedStateStore(
     createUnconfirmedRecord<ListeningModes>("read-failed", 60, null, scenario.listeningModeDeviceName),
     createUnconfirmedRecord<ConversationAwarenessState>(
       "read-failed",
@@ -276,7 +286,7 @@ test.each([
   { name: "Multiple devices connected", outcome: "multiple-devices-connected" as const },
 ])("the $name card's device row leaves out the stored device name", ({ outcome }) => {
   // Given
-  const confirmedStateStore = createStore(
+  const confirmedStateStore = createConfirmedStateStore(
     createUnconfirmedRecord<ListeningModes>(outcome, 30, "transparency", "AirPods Pro"),
     createUnconfirmedRecord<ConversationAwarenessState>(outcome, 30, "on", "AirPods Pro"),
   );
@@ -295,7 +305,7 @@ test.each([
 
 test("the Couldn't read status warning row's tooltip changes when Refresh Pods Status is turned off", () => {
   // Given
-  const confirmedStateStore = createStore(
+  const confirmedStateStore = createConfirmedStateStore(
     createUnconfirmedRecord("read-failed", 30),
     createUnconfirmedRecord("read-failed", 30),
   );

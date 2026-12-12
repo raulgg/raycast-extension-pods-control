@@ -1,12 +1,6 @@
+import { calculateEpochMillisecondsSecondsAgo } from "./fixed-clock";
 import type { ConfirmedStateStore, FeatureRecord, ReadOutcome } from "@/confirmed-state/read";
 import type { ConversationAwarenessState, ListeningModes } from "@/features/types";
-
-// 2025-12-11 14:32:00 UTC
-export const NOW_EPOCH_MILLISECONDS = 1_765_463_520_000;
-
-export function secondsAgo(seconds: number): number {
-  return NOW_EPOCH_MILLISECONDS - seconds * 1000;
-}
 
 export function createConfirmedRecord<State>(
   state: State,
@@ -14,10 +8,13 @@ export function createConfirmedRecord<State>(
   deviceName: string | null = "AirPods Pro",
 ): FeatureRecord<State> {
   return {
-    lastConfirmed: { state, confirmedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo) },
+    lastConfirmed: {
+      state,
+      confirmedAtEpochMilliseconds: calculateEpochMillisecondsSecondsAgo(readFinishedSecondsAgo),
+    },
     latestReadOutcome: null,
     deviceName,
-    latestReadFinishedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo),
+    latestReadFinishedAtEpochMilliseconds: calculateEpochMillisecondsSecondsAgo(readFinishedSecondsAgo),
   };
 }
 
@@ -31,14 +28,17 @@ export function createUnconfirmedRecord<State>(
     lastConfirmed:
       lastConfirmedState === null
         ? null
-        : { state: lastConfirmedState, confirmedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo + 300) },
+        : {
+            state: lastConfirmedState,
+            confirmedAtEpochMilliseconds: calculateEpochMillisecondsSecondsAgo(readFinishedSecondsAgo + 300),
+          },
     latestReadOutcome: outcome,
     deviceName,
-    latestReadFinishedAtEpochMilliseconds: secondsAgo(readFinishedSecondsAgo),
+    latestReadFinishedAtEpochMilliseconds: calculateEpochMillisecondsSecondsAgo(readFinishedSecondsAgo),
   };
 }
 
-export function createStore(
+export function createConfirmedStateStore(
   listeningMode: FeatureRecord<ListeningModes> | null,
   conversationAwareness: FeatureRecord<ConversationAwarenessState> | null,
 ): ConfirmedStateStore {
