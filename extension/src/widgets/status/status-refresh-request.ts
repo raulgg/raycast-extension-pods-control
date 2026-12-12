@@ -7,10 +7,6 @@ import type { ConfirmedStateStore } from "../../confirmed-state/format";
 export type StatusRefreshRequestOutcome =
   "skipped-after-recent-read" | "finished" | "refresh-pods-status-turned-off" | "failed";
 
-/**
- * Launch Refresh Pods Status in the background for this widget refresh, unless the latest read finished
- * less than 10 s ago. The returned promise settles when the command finishes, so don't hold a render on it.
- */
 export async function requestStatusRefreshForWidgetRefresh(
   store: ConfirmedStateStore,
   nowEpochMilliseconds: number,

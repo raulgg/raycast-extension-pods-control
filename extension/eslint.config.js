@@ -4,7 +4,6 @@ import raycastConfig from "@raycast/eslint-config";
 import { defineConfig } from "eslint/config";
 import importX from "eslint-plugin-import-x";
 
-// Keep these folder dependencies in sync with https://github.com/raulgg/raycast-extension-pods-control/blob/main/ARCHITECTURE.md.
 const dependencies = {
   features: [],
   commands: ["features"],
@@ -20,7 +19,7 @@ const dependencies = {
   files: [],
 };
 const folders = Object.keys(dependencies);
-// Each widget's entry point, src/widgets/<name>.tsx, only re-exports from its sibling folder src/widgets/<name>/.
+
 const widgetFolders = folders.filter((folder) => folder.startsWith("widgets/"));
 const nonWidgetFolders = folders.filter((folder) => !widgetFolders.includes(folder));
 
@@ -37,7 +36,6 @@ const childProcessPaths = ["child_process", "node:child_process"].map((name) => 
   message: CHILD_PROCESS_MESSAGE,
 }));
 
-// Limits on top of the folder dependencies, as relative-import zones and matching @/ alias rules.
 const fileRestrictions = {
   "confirmed-state": {
     zones: [

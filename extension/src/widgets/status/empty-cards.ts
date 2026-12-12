@@ -41,10 +41,6 @@ function listFeatureRecords(store: ConfirmedStateStore): FeatureRecord<unknown>[
   return [store.listeningMode, store.conversationAwareness].flatMap((record) => (record ? [record] : []));
 }
 
-/**
- * Not connected or Multiple devices connected empties the card only when no feature was confirmed by a
- * later read. The newer outcome wins, and Not connected wins over one from the same read.
- */
 function selectConnectionOutcome(store: ConfirmedStateStore): ConnectionOutcome | null {
   const records = listFeatureRecords(store);
   const latestConfirmedReadFinishedAt = Math.max(
@@ -143,10 +139,6 @@ function createConnectionCard(
   };
 }
 
-/**
- * The warning row's tooltip names Refresh Pods Status or Extension Settings, whichever action a click on the row
- * runs.
- */
 export function createNoValueToShowCard(
   chosenDeviceName: string | null,
   refreshPodsStatusOrSettingsAction: CardAction,
@@ -173,10 +165,6 @@ export function createNoValueToShowCard(
   };
 }
 
-/**
- * The CLI missing card, the not read yet card (or the Refresh Pods Status turned off card in its place), or the
- * connection card, or null when none applies and the card can show feature rows.
- */
 export function chooseCliMissingNotReadYetOrConnectionCard(
   { store, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
   refreshPodsStatusOrSettingsAction: CardAction,

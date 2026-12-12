@@ -350,10 +350,8 @@ test.each([
 ])(
   "shows each feature row when $name",
   ({ givenStore, isRefreshPodsStatusTurnedOff, expectedFeatureRows, expectedCardActions }) => {
-    // Given
     const confirmedStateStore = givenStore();
 
-    // When
     const card = mapConfirmedStateToCard({
       store: confirmedStateStore,
       isCliInstalled: true,
@@ -361,7 +359,6 @@ test.each([
       nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
     });
 
-    // Then
     expect(card.kind).toBe("rows");
     if (card.kind !== "rows") return;
     expect(
@@ -377,7 +374,6 @@ test.each([
 );
 
 test("the clock's tooltip gives the time the value was confirmed", () => {
-  // Given
   const formatLocaleTime = Date.prototype.toLocaleTimeString;
   vi.spyOn(Date.prototype, "toLocaleTimeString").mockImplementation(function (
     this: Date,
@@ -396,7 +392,6 @@ test("the clock's tooltip gives the time the value was confirmed", () => {
     createConfirmedRecord("on", 30),
   );
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
@@ -404,7 +399,6 @@ test("the clock's tooltip gives the time the value was confirmed", () => {
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "rows" ? card.featureRows[0]?.clockTooltip : card).toBe(
     "Confirmed at 14:27 · Couldn't read the latest state",
   );

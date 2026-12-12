@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { CONFIRMED_STATE_FILE_NAME, type ConfirmedStateStore } from "../../confirmed-state/format";
 import { readConfirmedStateStore } from "../../confirmed-state/read";
 
-/** The last confirmed state, read on the first render and again whenever a write replaces the store file. */
 export function useConfirmedStateStore(): ConfirmedStateStore {
   const [store, setStore] = useState(readConfirmedStateStore);
   useEffect(() => {

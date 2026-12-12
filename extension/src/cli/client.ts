@@ -37,13 +37,11 @@ export function confirmedConversationAwareness(payload: CliPayload | null): Conv
   return isConversationAwarenessState(state) ? state : null;
 }
 
-/** Null when the payload doesn't carry a valid listening mode. */
 export function extractListeningModeReport(payload: CliPayload | null): ConfirmedStateReport<ListeningModes> | null {
   const mode = confirmedListeningMode(payload);
   return mode ? { state: mode, deviceName: deviceNameFromPayload(payload) } : null;
 }
 
-/** Null when the payload doesn't carry a valid Conversation Awareness state. */
 export function extractConversationAwarenessReport(
   payload: CliPayload | null,
 ): ConfirmedStateReport<ConversationAwarenessState> | null {

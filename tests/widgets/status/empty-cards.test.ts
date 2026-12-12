@@ -156,10 +156,8 @@ test.each([
 ])(
   "the $name card shows its rows in order",
   ({ givenStore, isCliInstalled, isRefreshPodsStatusTurnedOff, expected }) => {
-    // Given
     const confirmedStateStore = givenStore();
 
-    // When
     const card = mapConfirmedStateToCard({
       store: confirmedStateStore,
       isCliInstalled,
@@ -167,7 +165,6 @@ test.each([
       nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
     });
 
-    // Then
     expect(
       card.kind === "empty"
         ? {
@@ -227,10 +224,8 @@ test.each([
     expectedState: "not-connected",
   },
 ])("shows the $expectedState card when $name", ({ givenStore, expectedState }) => {
-  // Given
   const confirmedStateStore = givenStore();
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
@@ -238,7 +233,6 @@ test.each([
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "empty" ? card.state : card).toBe(expectedState);
 });
 
@@ -256,7 +250,6 @@ test.each([
     expectedDeviceRowText: "Unknown device",
   },
 ])("the Couldn't read status card's device row shows the device when the store has $name", (scenario) => {
-  // Given
   const confirmedStateStore = createConfirmedStateStore(
     createUnconfirmedRecord<ListeningModes>("read-failed", 60, null, scenario.listeningModeDeviceName),
     createUnconfirmedRecord<ConversationAwarenessState>(
@@ -267,7 +260,6 @@ test.each([
     ),
   );
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
@@ -275,7 +267,6 @@ test.each([
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "empty" ? card.rows.find((row) => row.id === "device")?.text : card).toBe(
     scenario.expectedDeviceRowText,
   );
@@ -285,13 +276,11 @@ test.each([
   { name: "Not connected", outcome: "not-connected" as const },
   { name: "Multiple devices connected", outcome: "multiple-devices-connected" as const },
 ])("the $name card's device row leaves out the stored device name", ({ outcome }) => {
-  // Given
   const confirmedStateStore = createConfirmedStateStore(
     createUnconfirmedRecord<ListeningModes>(outcome, 30, "transparency", "AirPods Pro"),
     createUnconfirmedRecord<ConversationAwarenessState>(outcome, 30, "on", "AirPods Pro"),
   );
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
@@ -299,12 +288,10 @@ test.each([
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "empty" ? card.rows.map((row) => row.text) : card).not.toContain("AirPods Pro");
 });
 
 test("the Couldn't read status warning row's tooltip changes when Refresh Pods Status is turned off", () => {
-  // Given
   const confirmedStateStore = createConfirmedStateStore(
     createUnconfirmedRecord("read-failed", 30),
     createUnconfirmedRecord("read-failed", 30),
@@ -319,11 +306,9 @@ test("the Couldn't read status warning row's tooltip changes when Refresh Pods S
     return card.kind === "empty" ? card.rows.find((row) => row.id === "couldnt-read-status")?.iconTooltip : undefined;
   };
 
-  // When
   const tooltipOfferingRefreshPodsStatus = findWarningRowTooltip(false);
   const tooltipOfferingExtensionSettings = findWarningRowTooltip(true);
 
-  // Then
   expect(tooltipOfferingRefreshPodsStatus).toEqual(expect.any(String));
   expect(tooltipOfferingExtensionSettings).toEqual(expect.any(String));
   expect(tooltipOfferingExtensionSettings).not.toBe(tooltipOfferingRefreshPodsStatus);

@@ -212,7 +212,7 @@ function MockListItem({ accessories, actions, icon, id, subtitle, title }: Widge
 export const Widget = {
   List: Object.assign(MockList, {
     Item: MockListItem,
-    // The real Layout is an enum, which no object literal can satisfy. MockListLayout's satisfies checks each member.
+    // The mock checks individual members but lacks the enum's type identity.
     Layout: MockListLayout as unknown as typeof WidgetType.List.Layout,
   }),
 } satisfies Pick<typeof WidgetType, "List">;

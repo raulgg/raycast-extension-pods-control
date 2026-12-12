@@ -15,11 +15,7 @@ export function createDeviceRow(
   };
 }
 
-/**
- * The device name from the feature record whose latest read finished last, the listening mode's when both
- * finished together, or the other record's when that one has none. A control command writes only its own
- * feature's record, so the two can name different devices until the next status refresh.
- */
+// A command can update just one feature, so the two records may name different devices.
 export function chooseDeviceName({ listeningMode, conversationAwareness }: ConfirmedStateStore): string | null {
   if (listeningMode === null || conversationAwareness === null) {
     return listeningMode?.deviceName ?? conversationAwareness?.deviceName ?? null;

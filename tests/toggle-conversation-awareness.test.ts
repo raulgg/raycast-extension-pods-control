@@ -37,11 +37,10 @@ function props(
 }
 
 test("routes a foreground toggle through the CLI guard without resetting current status", async () => {
-  // Given
   const launch = props();
-  // When
+
   await main(launch);
-  // Then
+
   expect(refreshConversationAwarenessSubtitle).not.toHaveBeenCalled();
   expect(resetCommandSubtitle).not.toHaveBeenCalled();
   expect(runWithCliGuard).toHaveBeenCalledWith(runToggleConversationAwarenessCommand, {
@@ -51,11 +50,10 @@ test("routes a foreground toggle through the CLI guard without resetting current
 });
 
 test("only refreshes the subtitle during a background launch", async () => {
-  // Given
   const launch = props(LaunchType.Background);
-  // When
+
   await main(launch);
-  // Then
+
   expect(refreshConversationAwarenessSubtitle).toHaveBeenCalledOnce();
   expect(publishConversationAwarenessSubtitle).not.toHaveBeenCalled();
   expect(runWithCliGuard).not.toHaveBeenCalled();
@@ -63,15 +61,14 @@ test("only refreshes the subtitle during a background launch", async () => {
 });
 
 test("publishes coordinator state during a background launch without reading or toggling", async () => {
-  // Given
   const launch = props(LaunchType.Background, {
     operation: "refresh-conversation-awareness-subtitle",
     state: "on",
     revision: "read-revision",
   });
-  // When
+
   await main(launch);
-  // Then
+
   expect(publishConversationAwarenessSubtitle).toHaveBeenCalledWith("on", "read-revision");
   expect(refreshConversationAwarenessSubtitle).not.toHaveBeenCalled();
   expect(runWithCliGuard).not.toHaveBeenCalled();
@@ -79,29 +76,27 @@ test("publishes coordinator state during a background launch without reading or 
 });
 
 test("resets the coordinator-owned subtitle during a background launch", async () => {
-  // Given
   const launch = props(LaunchType.Background, {
     operation: "refresh-conversation-awareness-subtitle",
     state: null,
     revision: "read-revision",
   });
-  // When
+
   await main(launch);
-  // Then
+
   expect(publishConversationAwarenessSubtitle).toHaveBeenCalledWith(null, "read-revision");
   expect(runToggleConversationAwarenessCommand).not.toHaveBeenCalled();
 });
 
 test("rejects user-initiated refresh context without toggling", async () => {
-  // Given
   const launch = props(LaunchType.UserInitiated, {
     operation: "refresh-conversation-awareness-subtitle",
     state: "off",
     revision: "read-revision",
   });
-  // When
+
   const result = main(launch);
-  // Then
+
   await expect(result).rejects.toThrow("invalid launch context");
   expect(resetCommandSubtitle).toHaveBeenCalledWith({ channel: "conversation-awareness" });
   expect(runWithCliGuard).not.toHaveBeenCalled();
