@@ -1,7 +1,7 @@
 # Agent instructions
 
 - [Glossary](GLOSSARY.md): use these terms throughout and clarify conflicts with the user.
-- [Contributing](CONTRIBUTING.md): scope and process. Follow the [Docs policy](CONTRIBUTING.md#docs).
+- [Contributing](CONTRIBUTING.md): scope and process.
 - [Architecture](docs/architecture.md): responsibilities and design decisions.
 - [Testing](docs/testing.md): test conventions and manual checks.
 - [User guide](extension/README.md): Raycast Store instructions.
