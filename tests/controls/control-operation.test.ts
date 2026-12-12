@@ -24,7 +24,6 @@ vi.mock("fs", async (importOriginal) => {
 const mockExecFile = execFile as unknown as Mock;
 
 test("shows the short message for a known CLI error and copies its diagnostics", async () => {
-  // Given
   vi.mocked(getPreferenceValues).mockReturnValue({} as never);
   vi.mocked(statSync).mockReturnValue({ isFile: () => true } as never);
   vi.mocked(accessSync).mockImplementation(() => undefined);
@@ -39,20 +38,16 @@ test("shows the short message for a known CLI error and copies its diagnostics",
   });
   const toast = new ToastManager({ loading: "Reading...", success: "Read", failure: "Failed to read" });
 
-  // When
   const error = await runCli(["listening-mode", "get"]).catch((reason: unknown) => reason);
   await showCliFailure(toast, error);
 
-  // Then
   const options = vi.mocked(showToast).mock.calls[0][0] as unknown as Toast.Options;
   expect(options.message).toBe(
     "The CLI could not read status. Check that your AirPods or Beats are connected and try again.",
   );
 
-  // When
   await options.primaryAction?.onAction({} as unknown as Toast);
 
-  // Then
   expect(Clipboard.copy).toHaveBeenCalledWith(
     "The CLI could not read status. Check that your AirPods or Beats are connected and try again.\n\n" +
       "CLI diagnostics:\nExit status: 70\nstderr: IOBluetooth: read timed out",

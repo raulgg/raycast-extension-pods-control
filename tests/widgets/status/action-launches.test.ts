@@ -1,11 +1,21 @@
 import { launchCommand, showToast, Toast } from "@raycast/api";
 import { expect, test, vi } from "vitest";
+import manifest from "../../../extension/package.json";
 import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { fakeTimers } from "../../fixtures/fake-timers";
 import { createSupportDirectory } from "../../fixtures/support-directory";
 import { recordSettledConfirmedStateReports } from "@/confirmed-state/write";
-import { launchCommandFromAction } from "@/widgets/status/action-launches";
+import { COMMAND_ACTION_LAUNCHES, launchCommandFromAction } from "@/widgets/status/action-launches";
+import { CARD_ACTION_TITLES } from "@/widgets/status/card-actions";
+
+test("widget actions use the titles of the commands they launch", () => {
+  const titles = new Map(manifest.commands.map(({ name, title }) => [name, title]));
+
+  for (const [action, launch] of Object.entries(COMMAND_ACTION_LAUNCHES)) {
+    expect(CARD_ACTION_TITLES).toHaveProperty(action, titles.get(launch.commandName));
+  }
+});
 
 test.each([
   { action: "cycle-listening-mode", expectedLaunch: { name: "cycle-listening-mode", type: "userInitiated" } },
@@ -16,34 +26,27 @@ test.each([
   { action: "refresh-pods-status", expectedLaunch: { name: "pods-status", type: "background" } },
   { action: "manage-cli", expectedLaunch: { name: "manage-cli", type: "userInitiated" } },
 ] as const)("the $action action launches its command", async ({ action, expectedLaunch }) => {
-  // Given
   vi.mocked(launchCommand).mockResolvedValue();
 
-  // When
   await launchCommandFromAction(action);
 
-  // Then
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[expectedLaunch]]);
   expect(showToast).not.toHaveBeenCalled();
 });
 
 test("the Refresh Pods Status action launches even when the latest read finished moments ago", async () => {
-  // Given
   using support = createSupportDirectory();
   recordSettledConfirmedStateReports({
     listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: null } },
   });
   vi.mocked(launchCommand).mockResolvedValue();
 
-  // When
   await launchCommandFromAction("refresh-pods-status");
 
-  // Then
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 });
 
 test("an action returns after 1 s while the launched command is still running, and only logs a later rejection", async () => {
-  // Given
   using timers = fakeTimers();
   const launch = deferred<void>();
   vi.mocked(launchCommand).mockReturnValue(launch.promise);
@@ -51,27 +54,21 @@ test("an action returns after 1 s while the launched command is still running, a
   expectConsoleError("Failed to launch Cycle Listening Mode from the Pods Status widget", lateError);
   let hasReturned = false;
 
-  // When
   const action = launchCommandFromAction("cycle-listening-mode").then(() => {
     hasReturned = true;
   });
   await vi.advanceTimersByTimeAsync(999);
 
-  // Then
   expect(hasReturned).toBe(false);
 
-  // When
   await vi.advanceTimersByTimeAsync(1);
   await action;
 
-  // Then
   expect(hasReturned).toBe(true);
 
-  // When
   launch.reject(lateError);
   await vi.advanceTimersByTimeAsync(0);
 
-  // Then
   expect(showToast).not.toHaveBeenCalled();
 });
 
@@ -82,14 +79,11 @@ test.each([
   },
   { action: "refresh-pods-status", error: new Error("No enabled command: raulg/pods-control/pods-status") },
 ] as const)("the $action action shows a failure toast when its command is turned off", async ({ action, error }) => {
-  // Given
   using timers = fakeTimers();
   vi.mocked(launchCommand).mockRejectedValue(error);
 
-  // When
   await launchCommandFromAction(action);
 
-  // Then
   expect(vi.mocked(showToast).mock.calls).toEqual([[expect.objectContaining({ style: Toast.Style.Failure })]]);
 });
 
@@ -107,16 +101,13 @@ test.each([
 ] as const)(
   "the $action action shows a failure toast and logs a launch rejected within 1 s for another reason",
   async ({ action, expectedLogTag }) => {
-    // Given
     using timers = fakeTimers();
     const error = new Error("Worker unloaded");
     vi.mocked(launchCommand).mockRejectedValue(error);
     expectConsoleError(expectedLogTag, error);
 
-    // When
     await launchCommandFromAction(action);
 
-    // Then
     expect(vi.mocked(showToast).mock.calls).toEqual([[expect.objectContaining({ style: Toast.Style.Failure })]]);
   },
 );

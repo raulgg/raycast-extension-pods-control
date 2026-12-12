@@ -16,7 +16,6 @@ interface CommandLaunch {
   launchType: LaunchType;
 }
 
-/** Each action's title is the exact title of the command it launches. */
 export const COMMAND_ACTION_LAUNCHES: Record<CommandAction, CommandLaunch> = {
   "cycle-listening-mode": {
     commandName: CYCLE_LISTENING_MODE_COMMAND_NAME,
@@ -75,11 +74,7 @@ async function reportImmediateLaunchFailure(commandTitle: string, error: unknown
   });
 }
 
-/**
- * Launch the command behind a card action. `launchCommand` settles only when the launched command
- * finishes, and a control command can wait up to 10 s for the operation lock, so the action waits up
- * to 1 s for an immediate failure, such as a turned-off command, and never for the command to finish.
- */
+// Report immediate failures without holding the card action open for a slow command.
 export async function launchCommandFromAction(action: CommandAction): Promise<void> {
   const { commandName, commandTitle, launchType } = COMMAND_ACTION_LAUNCHES[action];
   const launchOutcome = launchCommand({ name: commandName, type: launchType }).then(

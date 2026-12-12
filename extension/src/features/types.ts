@@ -19,7 +19,6 @@ export interface StatusSnapshot {
   conversationAwareness: ConversationAwarenessState | null;
 }
 
-/** What the CLI reports after a read or a change: the confirmed state and the device that reported it. */
 export interface ConfirmedStateReport<State> {
   state: State;
   deviceName: string | null;

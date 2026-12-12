@@ -60,10 +60,8 @@ test.each([
     expectedDeviceRowText: "Unknown device",
   },
 ])("names the device in the device row when $name", ({ givenStore, expectedDeviceRowText }) => {
-  // Given
   const confirmedStateStore = givenStore();
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
@@ -71,7 +69,6 @@ test.each([
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "rows" ? card.deviceRow.text : card).toBe(expectedDeviceRowText);
 });
 
@@ -95,13 +92,11 @@ test.each([
     expected: { text: "AirPods Pro", actions: ["open-bluetooth-settings", "open-extension-settings"] },
   },
 ])("the device row showing $name offers Open Bluetooth Settings first", (scenario) => {
-  // Given
   const confirmedStateStore = createConfirmedStateStore(
     createConfirmedRecord("transparency", 60, scenario.deviceName),
     createConfirmedRecord("on", 60, scenario.deviceName),
   );
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled: true,
@@ -109,7 +104,6 @@ test.each([
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "rows" ? { text: card.deviceRow.text, actions: card.deviceRow.actions } : card).toEqual(
     scenario.expected,
   );

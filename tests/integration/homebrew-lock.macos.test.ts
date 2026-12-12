@@ -48,13 +48,11 @@ async function waitForFile(path: string, timeout = 2500): Promise<void> {
   throw new Error(`Timed out waiting for file ${path}`);
 }
 
-// The Homebrew lock file, open for this test. `using` closes it, which releases any lock it holds.
 function openLock() {
   const fd = openBrewLock();
   return { fd, [Symbol.dispose]: () => closeSync(fd) };
 }
 
-// A process that holds the Homebrew lock until `await using` ends it.
 async function spawnLockOwner() {
   const command = brewLockCommand(process.execPath, ["-e", 'process.stdout.write("ready"); process.stdin.resume();']);
   const owner = spawn(command.file, command.args);
@@ -75,59 +73,54 @@ async function runSupervisor(file: string, args: string[], timeout: number) {
   return await runProcessWithLifetime(command.file, command.args, { timeout, lockFileDescriptor: lock.fd });
 }
 
-// These workflows use macOS lockf and must retain real OS locking.
-
 test.skipIf(process.platform !== "darwin")(
   "reports idle for concurrent status checks when no installation is running",
   async () => {
-    // Given
     using supportDirectory = createSupportDirectory();
-    // When
+
     const results = await Promise.all(Array.from({ length: 12 }, () => isBrewOperationRunning()));
-    // Then
+
     expect(results).toEqual(Array(12).fill(false));
   },
 );
 
 test.skipIf(process.platform !== "darwin")("keeps an acquired fd lock until its owner closes the fd", async () => {
-  // Given
   using supportDirectory = createSupportDirectory();
   {
     using lock = openLock();
     await acquireBrewLock(lock.fd);
-    // When
+
     const results = await Promise.all(Array.from({ length: 4 }, () => isBrewOperationRunning()));
-    // Then
+
     expect(results).toEqual(Array(4).fill(true));
   }
-  // When
+
   const result = await isBrewOperationRunning();
-  // Then
+
   expect(result).toBe(false);
 });
 
 test.skipIf(process.platform !== "darwin")(
   "blocks other processes and releases automatically after the owner exits",
   async () => {
-    // Given
     using supportDirectory = createSupportDirectory();
     {
       await using owner = await spawnLockOwner();
-      // When
+
       const result = await isBrewOperationRunning();
-      // Then
+
       expect(result).toBe(true);
-      // When
+
       const other = brewLockCommand(process.execPath, ["-e", 'process.stdout.write("started");']);
       const attempt = await new Promise<{ code: string | number | null | undefined; stdout: string }>((resolve) => {
         execFile(other.file, other.args, (error, stdout) => resolve({ code: error?.code, stdout }));
       });
-      // Then
+
       expect(attempt).toEqual({ code: 75, stdout: "" });
     }
-    // When
+
     const result = await isBrewOperationRunning();
-    // Then
+
     expect(result).toBe(false);
   },
 );
@@ -135,14 +128,13 @@ test.skipIf(process.platform !== "darwin")(
 test.skipIf(process.platform !== "darwin")(
   "keeps the lock during timeout escalation and kills a TERM-ignoring process group",
   async () => {
-    // Given
     using supportDirectory = createSupportDirectory();
     const ready = join(supportDirectory.path, "timeout-ready");
     const marker = join(supportDirectory.path, "timeout-marker");
     const workerScript =
       'trap ":" TERM; /usr/bin/touch "$1"; ( /bin/sleep 5; /usr/bin/touch "$2" ) & while :; do /bin/sleep 1; done';
     const timeout = 3000;
-    // When
+
     const startedAt = Date.now();
     let settled = false;
     const operation = runSupervisor("/bin/bash", ["-c", workerScript, "marker-worker", ready, marker], timeout).finally(
@@ -153,20 +145,20 @@ test.skipIf(process.platform !== "darwin")(
     try {
       await waitForFile(ready);
       await delay(Math.max(0, timeout - (Date.now() - startedAt)) + 100);
-      // Then
+
       expect(await isLockHeld()).toBe(true);
       expect(settled).toBe(false);
       const result = await operation;
       expect(result.timedOut).toBe(true);
       expect(result.exitCode).not.toBe(0);
-      // When
+
       const locked = await isBrewOperationRunning();
-      // Then
+
       expect(locked).toBe(false);
-      // When
+
       await delay(1200);
       const result2 = existsSync(marker);
-      // Then
+
       expect(result2).toBe(false);
     } finally {
       await operation;
@@ -178,11 +170,10 @@ test.skipIf(process.platform !== "darwin")(
 test.skipIf(process.platform !== "darwin")(
   "releases the lock only after an ordinary supervisor completion",
   async () => {
-    // Given
     using supportDirectory = createSupportDirectory();
     const ready = join(supportDirectory.path, "completion-ready");
     const release = join(supportDirectory.path, "completion-release");
-    // When
+
     const operation = runSupervisor(
       "/bin/bash",
       [
@@ -196,19 +187,19 @@ test.skipIf(process.platform !== "darwin")(
     );
     try {
       await waitForFile(ready);
-      // Then
+
       expect(await isLockHeld()).toBe(true);
     } finally {
       writeFileSync(release, "");
       await operation;
     }
     const result = await operation;
-    // Then
+
     expect(result).toMatchObject({ exitCode: 0, signal: null, timedOut: false });
     expect(result.stdout).toBe("ready");
-    // When
+
     const locked = await isBrewOperationRunning();
-    // Then
+
     expect(locked).toBe(false);
   },
 );
@@ -216,7 +207,6 @@ test.skipIf(process.platform !== "darwin")(
 test.skipIf(process.platform !== "darwin")(
   "keeps ownership after the originating process is killed",
   async () => {
-    // Given
     using supportDirectory = createSupportDirectory();
     const lockPath = join(supportDirectory.path, "cli-install.lock");
     const marker = join(supportDirectory.path, "parent-death-marker");
@@ -235,25 +225,25 @@ test.skipIf(process.platform !== "darwin")(
       `const lock = spawn("/usr/bin/lockf", ["-s", "-t", "0", "3"], { stdio: ["ignore", "ignore", "ignore", lockFileDescriptor] });`,
       `lock.on("close", (code) => { if (code !== 0) process.exit(2); const supervisor = spawn(${JSON.stringify(command.file)}, ${JSON.stringify(command.args)}, { detached: true, stdio: ["pipe", "pipe", "ignore", lockFileDescriptor] }); supervisor.stdout.on("data", (chunk) => { if (chunk.toString().includes("READY")) process.kill(process.pid, "SIGKILL"); }); setTimeout(() => process.kill(process.pid, "SIGKILL"), 3000); });`,
     ].join("\n");
-    // When
+
     const launcher = spawn(process.execPath, ["-e", launcherSource], { stdio: "ignore" });
     const launcherClosed = once(launcher, "close");
     try {
       const [exitCode, signal] = (await launcherClosed) as [number | null, NodeJS.Signals | null];
-      // Then
+
       expect(exitCode).toBeNull();
       expect(signal).toBe("SIGKILL");
-      // When
+
       await waitForFile(ready);
       await waitForLockState(true);
       await delay(250);
-      // Then
+
       expect(await isLockHeld()).toBe(true);
-      // When
+
       await waitForLockState(false, 4000);
       await delay(1200);
       const result = existsSync(marker);
-      // Then
+
       expect(result).toBe(false);
     } finally {
       if (launcher.exitCode === null && launcher.signalCode === null) launcher.kill("SIGKILL");

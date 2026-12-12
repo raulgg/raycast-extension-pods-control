@@ -5,7 +5,6 @@ let warnings: unknown[][];
 let expectedErrors: unknown[][];
 let expectedWarnings: unknown[][];
 
-// Runner infrastructure owns these spies; scenarios register exact expected calls.
 beforeEach(() => {
   errors = [];
   warnings = [];
@@ -17,7 +16,8 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation((...args) => {
     warnings.push(args);
   });
-  // `using` fixtures dispose when the test body ends, and onTestFinished runs in reverse order, so cleanup runs before this check.
+
+  // Include diagnostics from fixture cleanup in the test's expectations.
   onTestFinished(() => {
     try {
       expect(errors, "console.error calls must match the errors declared by this scenario").toEqual(expectedErrors);

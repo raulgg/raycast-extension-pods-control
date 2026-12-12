@@ -15,7 +15,6 @@ import type { ConfirmedStateReport, ConversationAwarenessState, ListeningModes }
 
 export type SettledConfirmedStateReport<State> = PromiseSettledResult<ConfirmedStateReport<State>>;
 
-/** A feature left out keeps its record. */
 export interface SettledConfirmedStateReports {
   listeningMode?: SettledConfirmedStateReport<ListeningModes>;
   conversationAwareness?: SettledConfirmedStateReport<ConversationAwarenessState>;
@@ -73,11 +72,7 @@ function writeConfirmedStateStore(store: ConfirmedStateStore): void {
   );
 }
 
-/**
- * Record each feature's confirmed state report, or the error that kept the CLI from confirming a
- * state, for the Pods Status widget. Call it only under the operation lock, so the last write is
- * always the newest. A failed write is logged and never fails the caller.
- */
+// Hold the operation lock across the read and write so concurrent changes cannot erase each other.
 export function recordSettledConfirmedStateReports(settledReports: SettledConfirmedStateReports): void {
   try {
     const readFinishedAtEpochMilliseconds = Date.now();

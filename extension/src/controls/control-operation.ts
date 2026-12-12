@@ -7,7 +7,6 @@ import { type ToastManager } from "../feedback/toast-manager";
 import { type SubtitleChannel, withSubtitleOperation } from "../subtitles/coordination";
 import type { ConfirmedStateReport } from "../features/types";
 
-/** The confirmed state a failed CLI action still reported, if any. */
 export function extractConfirmedStateReportFromError<State>(
   error: unknown,
   buildReport: (payload: CliPayload | null) => ConfirmedStateReport<State> | null,
@@ -33,10 +32,9 @@ export async function runWithSubtitleOperation(
   } catch (error) {
     if (entered) throw error;
 
-    // Report lock failures before any CLI call.
     await toast.setToFailure({ error });
   } finally {
-    // Refresh after releasing the lock, including when the control action failed.
+    // A status refresh acquires the same lock, so launch it only after release.
     if (entered) {
       try {
         await launchCommand({ name: PODS_STATUS_COMMAND_NAME, type: LaunchType.Background });

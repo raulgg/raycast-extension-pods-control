@@ -14,9 +14,7 @@ import type {
 import type { StatusSnapshot, ConversationAwarenessState, ListeningModes } from "../features/types";
 import type { SubtitleDispatchResult } from "./result";
 
-// Refresh Pods Status cannot set another command's subtitle, so it launches Cycle Listening Mode and
-// Toggle Conversation Awareness in the background with the states it read. The revision lets
-// them drop the update if a newer change landed first.
+// Each feature command publishes its own subtitle.
 async function dispatchSubtitleRefreshes(
   mode: ListeningModes | null,
   state: ConversationAwarenessState | null,
@@ -98,7 +96,7 @@ async function publishStatusSubtitle(
   } else if (hasTotalReadFailure(result, "unavailable")) {
     await resetCommandSubtitle({ channel: "status", revision });
   }
-  // Preserve the last confirmed subtitle on transient or malformed reads.
+  // A transient failure is not evidence that the last confirmed state changed.
 }
 
 function rejectedStatusReadResult(reason: unknown): {
@@ -143,9 +141,7 @@ export async function refreshStatus(): Promise<StatusRefreshResult> {
       return { ...result, subtitleDispatch };
     });
   } catch (reason) {
-    // A failed coordination lock is reported like a failed read. The caller
-    // dispatches a neutral context without a revision, retaining the existing
-    // fallback behavior of the individual subtitle commands.
+    // Omit the revision so the feature commands read again instead of clearing their subtitles.
     const result = rejectedStatusReadResult(reason);
     const subtitleDispatch = await dispatchSubtitleRefreshes(null, null);
     return { ...result, subtitleDispatch };

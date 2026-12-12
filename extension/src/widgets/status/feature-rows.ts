@@ -8,12 +8,9 @@ const UNAVAILABLE_VALUE = "Unavailable";
 const REFRESH_PODS_STATUS_TURNED_OFF_REASON = "Refresh Pods Status is turned off";
 const READ_FAILED_REASON = "Couldn't read the latest state";
 
-/** What every feature row on one card is built from besides its own feature record. */
 export interface FeatureRowCardFacts {
   refreshPodsStatusOrSettingsAction: CardAction;
-  /** Whether Refresh Pods Status is turned off and the latest read finished 10 s ago or more. */
   isOutdatedWhileRefreshPodsStatusIsTurnedOff: boolean;
-  /** The device row's name, or null when it shows "Unknown device". */
   chosenDeviceName: string | null;
 }
 
@@ -50,7 +47,6 @@ function createClockTooltip(confirmedAtEpochMilliseconds: number, reason: string
   return `Confirmed at ${formatClockTime(confirmedAtEpochMilliseconds)} · ${reason}`;
 }
 
-/** The clock's tooltip when the confirmed value may be out of date, or null when the row shows no clock. */
 function createClockTooltipIfPossiblyOutOfDate(
   hasLatestReadFailed: boolean,
   confirmedAtEpochMilliseconds: number,
@@ -62,7 +58,6 @@ function createClockTooltipIfPossiblyOutOfDate(
   return hasLatestReadFailed ? createClockTooltip(confirmedAtEpochMilliseconds, READ_FAILED_REASON) : null;
 }
 
-/** A row with no confirmed value to change, so it offers only Refresh Pods Status or Open Extension Settings. */
 function createFeatureRowWithoutControlCommand(
   id: FeatureRowId,
   text: string,
@@ -72,7 +67,6 @@ function createFeatureRowWithoutControlCommand(
   return { id, text, iconTooltip, clockTooltip: null, actions: [cardFacts.refreshPodsStatusOrSettingsAction] };
 }
 
-/** The feature's row, or null when the feature isn't Supported and its row is left out. */
 function createFeatureRow<State>(
   definition: FeatureRowDefinition<State>,
   record: FeatureRecord<State> | null,
@@ -91,8 +85,7 @@ function createFeatureRow<State>(
   }
 
   const { state, confirmedAtEpochMilliseconds } = record.lastConfirmed;
-  // A Not connected or Multiple devices connected outcome that reaches a row is older than a confirmed read of
-  // the other feature (it would have emptied the card otherwise), so it shows as a failed read.
+  // Connection failures that reach this row predate a newer confirmation on the other feature.
   const hasLatestReadFailed = record.latestReadOutcome !== null;
   return {
     id: definition.id,

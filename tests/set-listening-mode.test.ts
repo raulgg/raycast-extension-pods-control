@@ -15,10 +15,9 @@ test.each([
   ["adaptive", setAdaptive, "adaptive"],
   ["off", setOff, "off"],
 ] as const)("dispatches the %s mode through the shared gateway", async (_label, entrypoint, mode) => {
-  // Given
   mockSetListeningMode.mockResolvedValue(undefined);
-  // When
+
   await entrypoint();
-  // Then
+
   expect(mockSetListeningMode).toHaveBeenCalledExactlyOnceWith(mode);
 });

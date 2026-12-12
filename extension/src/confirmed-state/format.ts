@@ -7,9 +7,7 @@ import {
   type ListeningModes,
 } from "../features/types";
 
-// Not Raycast's Cache: a Cache object reads its key index only once, another worker's Cache can
-// rewrite that index and drop keys, and its file names are opaque, so the Pods Status widget
-// couldn't watch it.
+// Commands and the Pods Status widget need a shared path the widget can watch.
 export const CONFIRMED_STATE_FILE_NAME = "confirmed-state.json";
 export const CONFIRMED_STATE_FORMAT_VERSION = 1;
 
@@ -21,7 +19,6 @@ const READ_OUTCOMES = [
   "read-failed",
 ] as const;
 
-/** Why a feature's latest read didn't confirm a state. */
 export type ReadOutcome = (typeof READ_OUTCOMES)[number];
 
 export interface LastConfirmedState<State> {
@@ -33,7 +30,6 @@ export interface FeatureRecord<State> {
   lastConfirmed: LastConfirmedState<State> | null;
   /** Null when the latest read confirmed a state. */
   latestReadOutcome: ReadOutcome | null;
-  /** From the latest read that reported one. */
   deviceName: string | null;
   latestReadFinishedAtEpochMilliseconds: number;
 }
@@ -78,7 +74,6 @@ function isFeatureRecord(value: unknown, isState: (state: unknown) => boolean): 
   );
 }
 
-/** Parse a stored confirmed-state file, or return null when its contents don't match this format. */
 export function parseConfirmedStateStore(contents: string): ConfirmedStateStore | null {
   const parsed: unknown = JSON.parse(contents);
   if (
