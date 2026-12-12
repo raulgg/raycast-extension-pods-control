@@ -40,10 +40,6 @@ Manage CLI when the CLI is not installed. Homebrew and Apple's developer tools a
 
 ![Manage CLI ready to install the CLI with Homebrew](extension/metadata/pods-control-2.png)
 
-The Pods Status widget in Root Search, showing the device's name and its confirmed listening mode and Conversation Awareness.
-
-![The Pods Status widget in Root Search, with the device's name and its confirmed listening mode and Conversation Awareness on its card](extension/metadata/pods-control-3.png)
-
 ## Contribute to the extension
 
-Tests, test tooling, and the contributor docs stay at the root of the development repository. Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the extension. [ARCHITECTURE.md](ARCHITECTURE.md) maps the code, and [GLOSSARY.md](GLOSSARY.md) defines the terms used here.
+Tests and test tooling stay at the root of the development repository. The architecture and testing guides live in `docs/`. Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the extension. The [architecture guide](docs/architecture.md) describes how the code is organized, the [testing guide](docs/testing.md) describes how we write tests, and [GLOSSARY.md](GLOSSARY.md) defines the terms used here.
