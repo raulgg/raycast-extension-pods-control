@@ -6,26 +6,26 @@ Pods Control has eight Raycast command entry points in `extension/src/` and one 
 
 ## Finding the code
 
-| Task                                                          | Start here                                                                                                         |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Follow a set command                                          | `extension/src/set-*.ts` → `controls/delegate-listening-mode.ts` → Cycle entrypoint → `controls/listening-mode.ts` |
-| Change cycling or Conversation Awareness logic                | `extension/src/controls/`                                                                                          |
-| Understand a background launch payload                        | `extension/src/commands/launch-context.ts`                                                                         |
-| Follow combined status reads and subtitle dispatch            | `extension/src/status/refresh.ts`                                                                                  |
-| Understand subtitle ordering across commands                  | `extension/src/subtitles/coordination.ts`                                                                          |
-| Inspect CLI arguments and confirmed-state handling            | `extension/src/cli/client.ts`                                                                                      |
-| Inspect CLI version comparison                                | `extension/src/cli/version.ts`                                                                                     |
-| Inspect executable discovery and search paths                 | `extension/src/cli/discovery.ts`, `extension/src/cli/preferences.ts`                                               |
-| Inspect JSON validation or error classification               | `extension/src/cli/protocol.ts`, `extension/src/cli/errors.ts`, `extension/src/cli/transport.ts`                   |
-| Change CLI setup screens or actions                           | `extension/src/setup/screens.ts`, `view.tsx`, `lifecycle.ts`                                                       |
-| Understand setup detection or installation                    | `extension/src/setup/detection.ts`, `developer-tools.ts`, `latest-release.ts`, `installation.ts`                   |
-| Understand the pre-command CLI check                          | `extension/src/setup/guard.ts`, `navigation.ts`                                                                    |
-| Understand Homebrew termination and locking                   | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                             |
-| Change what the Pods Status widget's card shows               | `extension/src/widgets/status/card.ts`, `empty-cards.ts`, `feature-rows.ts`, `rows-card.ts`                        |
-| Follow a Pods Status widget launch or action                  | `extension/src/widgets/status/status-refresh-request.ts`, `card-actions.ts`, `action-launches.ts`                  |
+| Task                                                          | Start here                                                                                                                                                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Follow a set command                                          | `extension/src/set-*.ts` → `controls/delegate-listening-mode.ts` → Cycle entrypoint → `controls/listening-mode.ts`                                                |
+| Change cycling or Conversation Awareness logic                | `extension/src/controls/`                                                                                                                                         |
+| Understand a background launch payload                        | `extension/src/commands/launch-context.ts`                                                                                                                        |
+| Follow combined status reads and subtitle dispatch            | `extension/src/status/refresh.ts`                                                                                                                                 |
+| Understand subtitle ordering across commands                  | `extension/src/subtitles/coordination.ts`                                                                                                                         |
+| Inspect CLI arguments and confirmed-state handling            | `extension/src/cli/client.ts`                                                                                                                                     |
+| Inspect CLI version comparison                                | `extension/src/cli/version.ts`                                                                                                                                    |
+| Inspect executable discovery and search paths                 | `extension/src/cli/discovery.ts`, `extension/src/cli/preferences.ts`                                                                                              |
+| Inspect JSON validation or error classification               | `extension/src/cli/protocol.ts`, `extension/src/cli/errors.ts`, `extension/src/cli/transport.ts`                                                                  |
+| Change CLI setup screens or actions                           | `extension/src/setup/screens.ts`, `view.tsx`, `lifecycle.ts`                                                                                                      |
+| Understand setup detection or installation                    | `extension/src/setup/detection.ts`, `developer-tools.ts`, `latest-release.ts`, `installation.ts`                                                                  |
+| Understand the pre-command CLI check                          | `extension/src/setup/guard.ts`, `navigation.ts`                                                                                                                   |
+| Understand Homebrew termination and locking                   | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                                                                            |
+| Change what the Pods Status widget's card shows               | `extension/src/widgets/status/card.ts`, `card-model.ts`, `empty-cards.ts`, `feature-rows.ts`, `rows-card.ts`, `device-row.ts`, `recent-read.ts`                   |
+| Follow a Pods Status widget launch or action                  | `extension/src/widgets/status/status-refresh-request.ts`, `use-status-refresh-request.ts`, `card-actions.ts`, `action-launches.ts`, `command-turned-off-error.ts` |
+| Change state labels or symbols                                | `extension/src/features/presentation.ts`                                                                                                                          |
+| Change control toasts or error actions                        | `extension/src/feedback/`                                                                                                                                         |
 | Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/format.ts`, `read.ts`, `write.ts`                                                   |
-| Change state labels or symbols                                | `extension/src/features/presentation.ts`                                                                           |
-| Change control toasts or error actions                        | `extension/src/feedback/`                                                                                          |
 
 ## Module map
 
