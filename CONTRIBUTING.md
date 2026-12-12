@@ -22,7 +22,7 @@ The maintainer keeps the two in sync. This guide lives only in the development r
 
 Please open an issue in the [development repository](https://github.com/raulgg/raycast-extension-pods-control/issues) before building a new feature or changing behavior. Small bug fixes do not need one.
 
-Why: Raycast will not merge significant changes to an extension without the author's sign-off, so agreeing on the idea first means your pull request will not stall in review. It also settles whether the change belongs in the extension or in the [pods-control CLI](https://github.com/raulgg/pods-control), and lets the maintainer point you at the relevant notes in [ARCHITECTURE.md](ARCHITECTURE.md) and [TESTING.md](TESTING.md) before you start.
+Why: Raycast will not merge significant changes to an extension without the author's sign-off, so agreeing on the idea first means your pull request will not stall in review. It also settles whether the change belongs in the extension or in the [pods-control CLI](https://github.com/raulgg/pods-control), and lets the maintainer point you at the relevant notes in the [architecture guide](docs/architecture.md) and the [testing guide](docs/testing.md) before you start.
 
 You can also open issues in the Store repository (Raycast labels them per extension), but the development repository is preferred so discussions stay in one place.
 
@@ -37,21 +37,11 @@ You are not required to open your pull request in the development repository. Pi
 In both repositories:
 
 - `npm run dev` loads the Pods Control Raycast extension into Raycast from the directory you run it in and reloads on changes. You need macOS, Raycast, and the [pods-control CLI](https://github.com/raulgg/pods-control) installed to exercise the commands end to end.
-- Read [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, dependency rules, and the behavior contracts a change must preserve, and [TESTING.md](TESTING.md) for the test projects, conventions, and what each suite can prove.
+- Read the [architecture guide](docs/architecture.md) for how the code is organized, and the [testing guide](docs/testing.md) for how we write tests.
 - Update [CHANGELOG.md](extension/CHANGELOG.md) with a `## [Title] - {PR_MERGE_DATE}` entry. Raycast fills in the date on release.
 - Add your Raycast Store handle to `contributors` in `extension/package.json` (`package.json` in the Store repository). This is the credit shown on the Store page, and it makes you a code owner for future changes.
 - Say what you tested on real hardware (AirPods or Beats model, macOS version, CLI version). Automated tests stub Raycast, the CLI, and Homebrew, so they cannot prove device behavior.
-- Run the checks before opening the pull request. In the development repository, from the root:
-
-```sh
-npm run build
-npm test
-npm run type-check
-npm run lint
-npm run format:check
-```
-
-The Quality workflow runs the same checks on your pull request.
+- Run `npm run check` from the root of the development repository before opening the pull request. The Quality workflow runs those checks on your pull request. In a stack, the integration tests run on the bottom and top pull requests.
 
 The Store repository has no tests, so run only these inside `extensions/pods-control`:
 
@@ -67,13 +57,18 @@ Commit messages use a light conventional style (`fix:`, `feat:`, `docs:`, `refac
 For the maintainer, and for anyone curious why both paths are safe.
 
 - **From the Store repository to the development repository.** When a pull request touching `extensions/pods-control` merges in `raycast/extensions`, the maintainer runs `npm run pull-contributions` on `main` of the development repository. It brings the upstream changes in as a single `Pull contributions` commit; conflicts are resolved with `git add` and `git merge --continue`. If the CLI cannot fast-forward, the fallback is `git format-patch -1 <merge-commit> -- extensions/pods-control` from a sparse checkout of `raycast/extensions`, applied at the root of the development repository with `git am -p3 --directory=extension`.
-- **From the development repository to the Store repository.** The maintainer runs `npm run pull-contributions` first, then `npm run publish`, both from the root of the development repository. That pushes the extension to the `ext/pods-control` branch of the maintainer's fork of `raycast/extensions` and opens or updates the pull request there. Contributors are credited as commit author or co-author, in `CHANGELOG.md`, and in `contributors`.
-- Automating this (mirroring pull requests merged in the development repository to `raycast/extensions` with the contributor as commit author) is on the list to research. Until then it is a manual step, so there can be a short delay between a merge in the development repository and the Store release.
+- **From the development repository to the Store repository.** The maintainer runs `npm run pull-contributions` first, then `npm run publish`, both from the root of the development repository. That pushes the extension to the `ext/pods-control` branch of the maintainer's fork of `raycast/extensions` and opens or updates the pull request there. Contributors are credited as commit author or co-author, in `CHANGELOG.md`, and in `contributors`. Publishing is a manual step, so there can be a short delay between a merge in the development repository and the Store release.
 
 ## Ground rules
 
 - The Pods Control Raycast extension runs the pods-control CLI and reads back macOS state. Anything that needs a new CLI capability starts in the [pods-control CLI repository](https://github.com/raulgg/pods-control).
 - Keep command names, entrypoint filenames, and preference keys stable; users have shortcuts and settings bound to them.
 - Raycast's [Store guidelines](https://developers.raycast.com/basics/prepare-an-extension-for-store) and [Community Guidelines](https://manual.raycast.com/community-guidelines) apply to every change, in either repository.
+
+## Docs
+
+The reference notes are meant to stay still. A feature or fix belongs in the code, the tests, and the changelog when someone using the extension would notice. Please change a reference doc when the shape of the code changes, or when we change a rule for how we build.
+
+The glossary changes when a term arrives or leaves. The Store README changes with what people see. Once we accept an architecture decision, leave it as written and add a new one that points back to it.
 
 Contributions are licensed under the [MIT License](LICENSE), like the rest of the project.
