@@ -1,24 +1,15 @@
 import * as PodsControlCli from "../cli/client";
 import { CliError } from "../cli/errors";
-import { deviceNameFromPayload } from "../cli/protocol";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { recordSettledConfirmedStateReports } from "../confirmed-state/write";
 import { conversationAwarenessHud } from "../features/presentation";
 import { ToastManager } from "../feedback/toast-manager";
 import { publishConversationAwarenessSubtitle } from "../subtitles/feature-subtitles";
-import { runWithSubtitleOperation, showCliFailure } from "./control-operation";
+import { confirmedStateReportCarriedBy, runWithSubtitleOperation, showCliFailure } from "./control-operation";
 import type { ConfirmedStateReport, ConversationAwarenessState } from "../features/types";
 
 function recordConversationAwarenessReport(confirmedReport: ConfirmedStateReport<ConversationAwarenessState>): void {
   recordSettledConfirmedStateReports({ conversationAwareness: { status: "fulfilled", value: confirmedReport } });
-}
-
-function confirmedConversationAwarenessCarriedBy(
-  error: unknown,
-): ConfirmedStateReport<ConversationAwarenessState> | null {
-  if (!(error instanceof CliError)) return null;
-  const state = PodsControlCli.confirmedConversationAwareness(error.payload);
-  return state ? { state, deviceName: deviceNameFromPayload(error.payload) } : null;
 }
 
 export async function runToggleConversationAwarenessCommand(): Promise<void> {
@@ -38,7 +29,7 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
       await publishConversationAwarenessSubtitle(confirmedReport.state, revision);
       await toast.setToSuccess({ titleOverride: conversationAwarenessHud(confirmedReport.state) });
     } catch (error) {
-      const carriedReport = confirmedConversationAwarenessCarriedBy(error);
+      const carriedReport = confirmedStateReportCarriedBy(error, PodsControlCli.buildConversationAwarenessReport);
       if (carriedReport) recordConversationAwarenessReport(carriedReport);
       await publishConversationAwarenessSubtitle(carriedReport?.state ?? null, revision);
       if (error instanceof CliError && error.code === "unsupported") {

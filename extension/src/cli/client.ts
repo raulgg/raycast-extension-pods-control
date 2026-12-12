@@ -37,24 +37,38 @@ export function confirmedConversationAwareness(payload: CliPayload | null): Conv
   return isConversationAwarenessState(state) ? state : null;
 }
 
-function requireListeningMode(payload: CliPayload): ConfirmedStateReport<ListeningModes> {
+/** Null when the payload doesn't carry a valid listening mode. */
+export function buildListeningModeReport(payload: CliPayload | null): ConfirmedStateReport<ListeningModes> | null {
   const mode = confirmedListeningMode(payload);
-  if (!mode) {
+  return mode ? { state: mode, deviceName: deviceNameFromPayload(payload) } : null;
+}
+
+/** Null when the payload doesn't carry a valid Conversation Awareness state. */
+export function buildConversationAwarenessReport(
+  payload: CliPayload | null,
+): ConfirmedStateReport<ConversationAwarenessState> | null {
+  const state = confirmedConversationAwareness(payload);
+  return state ? { state, deviceName: deviceNameFromPayload(payload) } : null;
+}
+
+function requireListeningMode(payload: CliPayload): ConfirmedStateReport<ListeningModes> {
+  const report = buildListeningModeReport(payload);
+  if (!report) {
     throw new CliError("invalid-response", payload, "The pods-control CLI returned an invalid listening mode.");
   }
-  return { state: mode, deviceName: deviceNameFromPayload(payload) };
+  return report;
 }
 
 function requireConversationAwareness(payload: CliPayload): ConfirmedStateReport<ConversationAwarenessState> {
-  const state = confirmedConversationAwareness(payload);
-  if (!state) {
+  const report = buildConversationAwarenessReport(payload);
+  if (!report) {
     throw new CliError(
       "invalid-response",
       payload,
       "The pods-control CLI returned an invalid Conversation Awareness state.",
     );
   }
-  return { state, deviceName: deviceNameFromPayload(payload) };
+  return report;
 }
 
 export async function getListeningMode(): Promise<ConfirmedStateReport<ListeningModes>> {
@@ -70,8 +84,9 @@ export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedS
     }
     return confirmedReport;
   } catch (error) {
-    if (error instanceof CliError && error.code === "no-op" && confirmedListeningMode(error.payload) === mode) {
-      return { state: mode, deviceName: deviceNameFromPayload(error.payload) };
+    if (error instanceof CliError && error.code === "no-op") {
+      const noOpReport = buildListeningModeReport(error.payload);
+      if (noOpReport?.state === mode) return noOpReport;
     }
     throw error;
   }
@@ -103,12 +118,9 @@ export async function setConversationAwareness(
     }
     return confirmedReport;
   } catch (error) {
-    if (
-      error instanceof CliError &&
-      error.code === "no-op" &&
-      confirmedConversationAwareness(error.payload) === state
-    ) {
-      return { state, deviceName: deviceNameFromPayload(error.payload) };
+    if (error instanceof CliError && error.code === "no-op") {
+      const noOpReport = buildConversationAwarenessReport(error.payload);
+      if (noOpReport?.state === state) return noOpReport;
     }
     throw error;
   }
