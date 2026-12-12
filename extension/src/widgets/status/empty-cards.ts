@@ -4,7 +4,7 @@ import {
   type FeatureRecord,
 } from "../../confirmed-state/read";
 import { createDeviceRow, DEVICE_ICON_TOOLTIP } from "./device-row";
-import type { CardAction, CardMappingArguments, EmptyCard, EmptyCardRow } from "./card-model";
+import type { CardAction, CardSourceFacts, EmptyCard, EmptyCardRow } from "./card-model";
 
 type ConnectionOutcome = "not-connected" | "multiple-devices-connected";
 
@@ -146,7 +146,10 @@ function createConnectionCard(
   };
 }
 
-/** The warning row's tooltip follows R, because a click on the row runs R. */
+/**
+ * The warning row's tooltip names Refresh Pods Status or Extension Settings, whichever action a click on the row
+ * runs.
+ */
 export function createNoValueToShowCard(
   chosenDeviceName: string | null,
   refreshPodsStatusOrSettingsAction: CardAction,
@@ -178,7 +181,7 @@ export function createNoValueToShowCard(
  * show feature rows.
  */
 export function chooseEmptyCardBeforeFeatureRows(
-  { store, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardMappingArguments,
+  { store, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
   refreshPodsStatusOrSettingsAction: CardAction,
 ): EmptyCard | null {
   if (!isCliInstalled) return createCliMissingCard();

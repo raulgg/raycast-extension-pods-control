@@ -68,7 +68,7 @@ export interface RowsCard {
 
 export type Card = EmptyCard | RowsCard;
 
-export interface CardMappingArguments {
+export interface CardSourceFacts {
   store: ConfirmedStateStore;
   /** Whether this widget refresh's launch of Refresh Pods Status failed because the command is turned off. */
   isRefreshPodsStatusTurnedOff: boolean;
