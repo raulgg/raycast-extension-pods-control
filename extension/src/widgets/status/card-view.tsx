@@ -24,7 +24,6 @@ const ROW_EMPHASIS_COLORS: Record<RowEmphasis, { iconTintColor: Color; textColor
   warning: { iconTintColor: Color.Orange, textColor: Color.Orange },
 };
 
-/** Any row of either kind of card, with everything rendering it needs. */
 interface RenderableRow {
   id: EmptyCardRowId | FeatureRowId;
   text: string;
@@ -61,8 +60,7 @@ function renderActionPanel(actions: CardAction[]) {
   );
 }
 
-// Every row's title is empty and its text is in the subtitle, so all text starts in one column: Raycast keeps
-// the title-to-subtitle spacing even for an empty title.
+// Use the same text column for every row to keep their labels aligned.
 function renderCardRow(row: RenderableRow) {
   const { iconTintColor, textColor } = ROW_EMPHASIS_COLORS[row.emphasis];
   return (
@@ -86,8 +84,7 @@ function PodsStatusCard({ card }: { card: Card }) {
   );
 }
 
-// Most store writes leave the card as it was, such as a read that confirms the same state. Raycast warns about,
-// and may end, a widget that sends it many renders without changes, so the card renders only when it changes.
+// Repeated reads can change timestamps without changing anything visible.
 export const MemoizedPodsStatusCard = memo(
   PodsStatusCard,
   (previous, next) => JSON.stringify(previous.card) === JSON.stringify(next.card),

@@ -13,7 +13,6 @@ vi.mock("@/cli/discovery", () => ({ isCliInstalled: vi.fn() }));
 vi.mock("@/setup/detection", () => ({ detectCliSetup: vi.fn() }));
 
 test("opens the install alert when the CLI is missing and Homebrew is available", async () => {
-  // Given
   vi.mocked(isCliInstalled).mockReturnValue(false);
   vi.mocked(confirmAlert).mockResolvedValue(true);
   vi.mocked(installCliWithBrew).mockResolvedValue(undefined);
@@ -22,9 +21,9 @@ test("opens the install alert when the CLI is missing and Homebrew is available"
     .mockResolvedValueOnce(cliSetup())
     .mockResolvedValue(installedCliSetup());
   const perform = vi.fn().mockResolvedValue(undefined);
-  // When
+
   await runWithCliGuard(perform);
-  // Then
+
   expect(confirmAlert).toHaveBeenCalledOnce();
   expect(launchCommand).not.toHaveBeenCalled();
   expect(installCliWithBrew).toHaveBeenCalledOnce();
@@ -32,15 +31,14 @@ test("opens the install alert when the CLI is missing and Homebrew is available"
 });
 
 test("opens the CLI setup view when the CLI and Homebrew are missing", async () => {
-  // Given
   vi.mocked(isCliInstalled).mockReturnValue(false);
   vi.mocked(confirmAlert).mockResolvedValue(true);
   vi.mocked(installCliWithBrew).mockResolvedValue(undefined);
   vi.mocked(detectCliSetup).mockResolvedValue(cliSetup({ state: "needs-homebrew", brewPath: null }));
   const perform = vi.fn().mockResolvedValue(undefined);
-  // When
+
   await runWithCliGuard(perform);
-  // Then
+
   expect(launchCommand).toHaveBeenCalledWith({ name: "manage-cli", type: "userInitiated" });
   expect(confirmAlert).not.toHaveBeenCalled();
   expect(showToast).not.toHaveBeenCalled();

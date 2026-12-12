@@ -22,7 +22,6 @@ export type EmptyCardRowId =
   | "refresh-pods-status-turned-off"
   | "extension-settings";
 
-/** A warning row names a problem the user has to fix. */
 export type RowEmphasis = "primary" | "secondary" | "warning";
 
 export interface EmptyCardRow {
@@ -41,7 +40,6 @@ export interface EmptyCard {
 }
 
 export interface DeviceRow {
-  /** The chosen device name, or "Unknown device". */
   text: string;
   iconTooltip: string;
   actions: CardAction[];
@@ -51,10 +49,8 @@ export type FeatureRowId = "listening-mode" | "conversation-awareness";
 
 export interface FeatureRow {
   id: FeatureRowId;
-  /** The value, "Unavailable", or "—". */
   text: string;
   iconTooltip: string;
-  /** Present only when the value may be out of date, which shows the clock. */
   clockTooltip: string | null;
   actions: CardAction[];
 }
@@ -70,7 +66,6 @@ export type Card = EmptyCard | RowsCard;
 
 export interface CardSourceFacts {
   store: ConfirmedStateStore;
-  /** Whether this widget refresh's launch of Refresh Pods Status failed because the command is turned off. */
   isRefreshPodsStatusTurnedOff: boolean;
   isCliInstalled: boolean;
   nowEpochMilliseconds: number;

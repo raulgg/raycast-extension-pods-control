@@ -44,14 +44,11 @@ test.each([
 ])(
   "a widget refresh's status refresh request when $name",
   async ({ givenStore, expectedLaunches, expectedRequestOutcome }) => {
-    // Given
     const store = givenStore();
     vi.mocked(launchCommand).mockResolvedValue();
 
-    // When
     const requestOutcome = await requestStatusRefreshForWidgetRefresh(store, NOW_EPOCH_MILLISECONDS);
 
-    // Then
     expect(vi.mocked(launchCommand).mock.calls).toEqual(expectedLaunches);
     expect(requestOutcome).toBe(expectedRequestOutcome);
   },
@@ -69,14 +66,11 @@ test.each([
     expectedRequestOutcome: "failed",
   },
 ])("a widget refresh logs a rejected launch when $name", async ({ error, expectedRequestOutcome }) => {
-  // Given
   const store: ConfirmedStateStore = { listeningMode: null, conversationAwareness: null };
   vi.mocked(launchCommand).mockRejectedValue(error);
   expectConsoleError("Failed to launch Refresh Pods Status for a widget refresh", error);
 
-  // When
   const requestOutcome = await requestStatusRefreshForWidgetRefresh(store, NOW_EPOCH_MILLISECONDS);
 
-  // Then
   expect(requestOutcome).toBe(expectedRequestOutcome);
 });

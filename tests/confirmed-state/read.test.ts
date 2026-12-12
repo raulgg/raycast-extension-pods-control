@@ -14,24 +14,22 @@ const READ_LISTENING_MODE = {
 };
 
 test("reads a store that holds a feature's last confirmed state", () => {
-  // Given
   using support = createSupportDirectory();
   writeFileSync(
     join(support.path, "confirmed-state.json"),
     JSON.stringify({ formatVersion: 1, listeningMode: READ_LISTENING_MODE, conversationAwareness: null }),
   );
-  // When
+
   const store = readConfirmedStateStore();
-  // Then
+
   expect(store).toEqual({ listeningMode: READ_LISTENING_MODE, conversationAwareness: null });
 });
 
 test("reads a missing store as not read yet", () => {
-  // Given
   using support = createSupportDirectory();
-  // When
+
   const store = readConfirmedStateStore();
-  // Then
+
   expect(store).toEqual(NOTHING_READ);
 });
 
@@ -62,11 +60,10 @@ test.each([
     }),
   },
 ])("reads a store with $name as not read yet", ({ contents }) => {
-  // Given
   using support = createSupportDirectory();
   writeFileSync(join(support.path, "confirmed-state.json"), contents);
-  // When
+
   const store = readConfirmedStateStore();
-  // Then
+
   expect(store).toEqual(NOTHING_READ);
 });

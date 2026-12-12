@@ -48,8 +48,6 @@ const defaultCyclePreferences: Preferences.CycleListeningMode = {
   cycleAnc: true,
 };
 
-// The device is in Transparency with Conversation Awareness Off, and every CLI call succeeds.
-// Returns the toast every ToastManager in the workflow shares.
 function stubControlWorkflow() {
   const toast = {
     setToLoading: vi.fn(async () => undefined),
@@ -81,7 +79,6 @@ test.each([
   ["cycle", runCycleListeningModeCommand],
   ["toggle", runToggleConversationAwarenessCommand],
 ] as const)("requests a status refresh after %s releases its lock", async (_name, run) => {
-  // Given
   const toast = stubControlWorkflow();
   let locked = false;
   vi.mocked(withSubtitleOperation).mockImplementationOnce(async (_channel, operation) => {
@@ -96,9 +93,9 @@ test.each([
     expect(locked).toBe(false);
     expect(toast.setToSuccess).toHaveBeenCalledOnce();
   });
-  // When
+
   await run();
-  // Then
+
   expect(launchCommand).toHaveBeenCalledExactlyOnceWith({
     name: "pods-status",
     type: LaunchType.Background,
@@ -106,61 +103,56 @@ test.each([
 });
 
 test("requests reconciliation after a failed control attempt", async () => {
-  // Given
   const toast = stubControlWorkflow();
   vi.mocked(PodsControlCli.setListeningMode).mockRejectedValueOnce(new CliError("no-device"));
-  // When
+
   await runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
-  // Then
+
   expect(toast.setToFailure).toHaveBeenCalledOnce();
   expect(launchCommand).toHaveBeenCalledOnce();
 });
 
 test("preserves control success when the status command is disabled", async () => {
-  // Given
   const toast = stubControlWorkflow();
   const error = new Error("command disabled");
   expectConsoleError("Failed to launch Refresh Pods Status after control action", error);
   vi.mocked(launchCommand).mockRejectedValueOnce(error);
-  // When
+
   const result = runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
-  // Then
+
   await expect(result).resolves.toBeUndefined();
   expect(toast.setToSuccess).toHaveBeenCalledOnce();
   expect(toast.setToFailure).not.toHaveBeenCalled();
 });
 
 test("does not launch a refresh when the control lock cannot be acquired", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(withSubtitleOperation).mockRejectedValueOnce(new Error("lock unavailable"));
-  // When
+
   await runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
-  // Then
+
   expect(PodsControlCli.setListeningMode).not.toHaveBeenCalled();
   expect(launchCommand).not.toHaveBeenCalled();
 });
 
 test("does not launch another refresh from subtitle-only background reads", async () => {
-  // Given
   stubControlWorkflow();
-  // When
+
   await refreshListeningModeSubtitle();
   await refreshConversationAwarenessSubtitle();
-  // Then
+
   expect(launchCommand).not.toHaveBeenCalled();
 });
 
 test("publishes the current listening mode without changing it or showing feedback", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({
     state: "noise-cancellation",
     deviceName: "AirPods Pro",
   });
-  // When
+
   await refreshListeningModeSubtitle();
-  // Then
+
   expect(PodsControlCli.getListeningMode).toHaveBeenCalledOnce();
   expect(mockPublishCommandSubtitle).toHaveBeenCalledWith("Noise Cancellation ●", {
     channel: "listening-mode",
@@ -172,12 +164,11 @@ test("publishes the current listening mode without changing it or showing feedba
 });
 
 test("resets the subtitle when the listening mode cannot be read", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("no-device"));
-  // When
+
   const result = refreshListeningModeSubtitle();
-  // Then
+
   await expect(result).resolves.toBeUndefined();
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
@@ -185,12 +176,11 @@ test("resets the subtitle when the listening mode cannot be read", async () => {
 });
 
 test("publishes the current Conversation Awareness state without changing it or showing feedback", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "off", deviceName: "AirPods Pro" });
-  // When
+
   await refreshConversationAwarenessSubtitle();
-  // Then
+
   expect(PodsControlCli.getConversationAwareness).toHaveBeenCalledOnce();
   expect(mockPublishCommandSubtitle).toHaveBeenCalledWith("Off ○̸", {
     channel: "conversation-awareness",
@@ -201,12 +191,11 @@ test("publishes the current Conversation Awareness state without changing it or 
 });
 
 test("resets the subtitle when Conversation Awareness cannot be read", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
-  // When
+
   const result = refreshConversationAwarenessSubtitle();
-  // Then
+
   await expect(result).resolves.toBeUndefined();
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
@@ -214,15 +203,14 @@ test("resets the subtitle when Conversation Awareness cannot be read", async () 
 });
 
 test("publishes the confirmed mode after setting it", async () => {
-  // Given
   const toast = stubControlWorkflow();
   vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue({
     state: "noise-cancellation",
     deviceName: "AirPods Pro",
   });
-  // When
+
   await runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
-  // Then
+
   expect(PodsControlCli.setListeningMode).toHaveBeenCalledWith("noise-cancellation");
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("Noise Cancellation ●", {
     channel: "listening-mode",
@@ -235,17 +223,15 @@ test("publishes the confirmed mode after setting it", async () => {
 });
 
 test("does not update the fixed command subtitle in the disabled-Cycle fallback", async () => {
-  // Given
   const toast = stubControlWorkflow();
-  // When
+
   await runSetListeningModeCommand("transparency", { updateCycleSubtitle: false });
-  // Then
+
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(toast.setToSuccess).toHaveBeenCalledWith({ titleOverride: "Set to Transparency ○" });
 });
 
 test("publishes a confirmed remaining state from a failed change", async () => {
-  // Given
   const toast = stubControlWorkflow();
   const error = new CliError("no-op", {
     result: "error",
@@ -253,9 +239,9 @@ test("publishes a confirmed remaining state from a failed change", async () => {
     listeningMode: "transparency",
   });
   vi.mocked(PodsControlCli.setListeningMode).mockRejectedValue(error);
-  // When
+
   await runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
-  // Then
+
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("Transparency ○", {
     channel: "listening-mode",
     revision: "test-revision",
@@ -268,35 +254,32 @@ test("publishes a confirmed remaining state from a failed change", async () => {
 });
 
 test("gives Off its own failure title", async () => {
-  // Given
   const toast = stubControlWorkflow();
   vi.mocked(PodsControlCli.setListeningMode).mockRejectedValue(new CliError("no-op"));
-  // When
+
   await runSetListeningModeCommand("off", { updateCycleSubtitle: true });
-  // Then
+
   expect(toast.setToFailure).toHaveBeenCalledWith({ titleOverride: "Off was not set", error: expect.any(Error) });
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
 });
 
 test("resets the subtitle after an unexpected failure", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(PodsControlCli.setListeningMode).mockRejectedValue(new Error("unexpected"));
-  // When
+
   await runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
-  // Then
+
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
 });
 
 test("publishes the confirmed mode after cycling", async () => {
-  // Given
   const toast = stubControlWorkflow();
   vi.mocked(PodsControlCli.cycleListeningMode).mockResolvedValue({ state: "adaptive", deviceName: "AirPods Pro" });
-  // When
+
   await runCycleListeningModeCommand();
-  // Then
+
   expect(PodsControlCli.getListeningMode).not.toHaveBeenCalled();
   expect(enabledListeningModes()).toEqual(["adaptive", "noise-cancellation", "transparency"]);
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("Adaptive ◑", {
@@ -315,12 +298,11 @@ test.each([
   ["zero", { cycleOff: false, cycleTransparency: false, cycleAdaptive: false, cycleAnc: false }],
   ["one", { cycleOff: false, cycleTransparency: true, cycleAdaptive: false, cycleAnc: false }],
 ] as const)("rejects %s enabled listening modes before reading or writing", async (_count, preferences) => {
-  // Given
   const toast = stubControlWorkflow();
   mockGetPreferenceValues.mockReturnValue(preferences as never);
-  // When
+
   await runCycleListeningModeCommand();
-  // Then
+
   expect(PodsControlCli.getListeningMode).not.toHaveBeenCalled();
   expect(PodsControlCli.cycleListeningMode).not.toHaveBeenCalled();
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
@@ -336,7 +318,6 @@ test.each([
 });
 
 test("passes the enabled listening modes to the CLI", async () => {
-  // Given
   stubControlWorkflow();
   mockGetPreferenceValues.mockReturnValue({
     cycleOff: false,
@@ -348,9 +329,9 @@ test("passes the enabled listening modes to the CLI", async () => {
     state: "noise-cancellation",
     deviceName: "AirPods Pro",
   });
-  // When
+
   await runCycleListeningModeCommand();
-  // Then
+
   expect(enabledListeningModes()).toEqual(["noise-cancellation", "transparency"]);
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("Noise Cancellation ●", {
     channel: "listening-mode",
@@ -359,7 +340,6 @@ test("passes the enabled listening modes to the CLI", async () => {
 });
 
 test("publishes the confirmed state and offers command preferences when cycling is unsupported", async () => {
-  // Given
   const toast = stubControlWorkflow();
   const error = new CliError("unsupported", {
     result: "error",
@@ -367,9 +347,9 @@ test("publishes the confirmed state and offers command preferences when cycling 
     listeningMode: "noise-cancellation",
   });
   vi.mocked(PodsControlCli.cycleListeningMode).mockRejectedValue(error);
-  // When
+
   await runCycleListeningModeCommand();
-  // Then
+
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("Noise Cancellation ●", {
     channel: "listening-mode",
     revision: "test-revision",
@@ -384,7 +364,6 @@ test("publishes the confirmed state and offers command preferences when cycling 
 });
 
 test("shows the general failure when cycling with Off enabled fails without a confirmed mode", async () => {
-  // Given
   const toast = stubControlWorkflow();
   mockGetPreferenceValues.mockReturnValue({
     cycleOff: true,
@@ -394,9 +373,9 @@ test("shows the general failure when cycling with Off enabled fails without a co
   } as never);
   const error = new CliError("no-op");
   vi.mocked(PodsControlCli.cycleListeningMode).mockRejectedValue(error);
-  // When
+
   await runCycleListeningModeCommand();
-  // Then
+
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
   expect(toast.setToFailure).toHaveBeenCalledExactlyOnceWith({
@@ -406,11 +385,10 @@ test("shows the general failure when cycling with Off enabled fails without a co
 });
 
 test("publishes the confirmed state after toggling", async () => {
-  // Given
   const toast = stubControlWorkflow();
-  // When
+
   await runToggleConversationAwarenessCommand();
-  // Then
+
   expect(PodsControlCli.setConversationAwareness).toHaveBeenCalledWith("on");
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("On ●", {
     channel: "conversation-awareness",
@@ -423,7 +401,6 @@ test("publishes the confirmed state after toggling", async () => {
 });
 
 test("publishes the confirmed state from a failed toggle", async () => {
-  // Given
   const toast = stubControlWorkflow();
   const error = new CliError("no-op", {
     result: "error",
@@ -431,9 +408,9 @@ test("publishes the confirmed state from a failed toggle", async () => {
     conversationAwareness: "off",
   });
   vi.mocked(PodsControlCli.setConversationAwareness).mockRejectedValue(error);
-  // When
+
   await runToggleConversationAwarenessCommand();
-  // Then
+
   expect(mockPublishCommandSubtitle).toHaveBeenCalledExactlyOnceWith("Off ○̸", {
     channel: "conversation-awareness",
     revision: "test-revision",
@@ -445,12 +422,11 @@ test("publishes the confirmed state from a failed toggle", async () => {
 });
 
 test("preserves unsupported-device feedback", async () => {
-  // Given
   const toast = stubControlWorkflow();
   vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
-  // When
+
   await runToggleConversationAwarenessCommand();
-  // Then
+
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
   expect(toast.setToFailure).toHaveBeenCalledWith({
@@ -460,12 +436,11 @@ test("preserves unsupported-device feedback", async () => {
 });
 
 test("resets the subtitle when a toggle fails without a confirmed state", async () => {
-  // Given
   stubControlWorkflow();
   vi.mocked(PodsControlCli.setConversationAwareness).mockRejectedValue(new CliError("no-op"));
-  // When
+
   await runToggleConversationAwarenessCommand();
-  // Then
+
   expect(mockPublishCommandSubtitle).not.toHaveBeenCalled();
   expect(mockResetCommandSubtitle).toHaveBeenCalledOnce();
 });
@@ -506,13 +481,12 @@ test.each([
 ] as const)(
   "records the confirmed readback of $name as the last confirmed state",
   async ({ run, stub, feature, state }) => {
-    // Given
     using supportDirectory = createSupportDirectory();
     stubControlWorkflow();
     stub();
-    // When
+
     await run();
-    // Then
+
     expect(readConfirmedStateStore()[feature]).toMatchObject({
       lastConfirmed: { state },
       latestReadOutcome: null,
@@ -573,13 +547,12 @@ test.each([
 ] as const)(
   "records the confirmed state a failed $name carries as the last confirmed state",
   async ({ run, stub, feature, state }) => {
-    // Given
     using supportDirectory = createSupportDirectory();
     stubControlWorkflow();
     stub();
-    // When
+
     await run();
-    // Then
+
     expect(readConfirmedStateStore()[feature]).toMatchObject({
       lastConfirmed: { state },
       latestReadOutcome: null,
@@ -610,13 +583,12 @@ test.each([
     stub: () => vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported")),
   },
 ])("records nothing when $name", async ({ run, stub }) => {
-  // Given
   using supportDirectory = createSupportDirectory();
   stubControlWorkflow();
   stub();
-  // When
+
   await run();
-  // Then
+
   expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
 });
 
@@ -657,18 +629,16 @@ test.each([
     record: { lastConfirmed: null, latestReadOutcome: "read-failed", deviceName: "AirPods Pro" },
   },
 ] as const)("a fallback feature-subtitle refresh records $name", async ({ refresh, stub, feature, record }) => {
-  // Given
   using supportDirectory = createSupportDirectory();
   stubControlWorkflow();
   stub();
-  // When
+
   await refresh();
-  // Then
+
   expect(readConfirmedStateStore()[feature]).toMatchObject(record);
 });
 
 test("records the readback and device name of a control command run against the CLI", async () => {
-  // Given
   using supportDirectory = createSupportDirectory();
   await using cli = await createFakeCli(
     'test "$1" = listening-mode\ntest "$2" = cycle\nprintf \'%s\' \'{"device":"AirPods Pro","listeningMode":"adaptive","result":"ok"}\'',
@@ -677,9 +647,9 @@ test("records the readback and device name of a control command run against the 
   mockGetPreferenceValues.mockReturnValue({ ...defaultCyclePreferences, cliPath: cli.path } as never);
   const actualClient = await vi.importActual<typeof PodsControlCli>("@/cli/client");
   vi.mocked(PodsControlCli.cycleListeningMode).mockImplementation(actualClient.cycleListeningMode);
-  // When
+
   await runCycleListeningModeCommand();
-  // Then
+
   expect(readConfirmedStateStore().listeningMode).toMatchObject({
     lastConfirmed: { state: "adaptive" },
     latestReadOutcome: null,

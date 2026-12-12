@@ -38,11 +38,10 @@ function props(
 }
 
 test("preserves the current subtitle while starting a normal cycle", async () => {
-  // Given
   const launch = props();
-  // When
+
   await main(launch);
-  // Then
+
   expect(refreshListeningModeSubtitle).not.toHaveBeenCalled();
   expect(resetCommandSubtitle).not.toHaveBeenCalled();
   expect(runWithCliGuard).toHaveBeenCalledOnce();
@@ -54,11 +53,10 @@ test("preserves the current subtitle while starting a normal cycle", async () =>
 });
 
 test("falls back to a read-only refresh for a background launch without refresh context", async () => {
-  // Given
   const launch = props({ operation: "set", mode: "transparency" }, LaunchType.Background);
-  // When
+
   await main(launch);
-  // Then
+
   expect(refreshListeningModeSubtitle).toHaveBeenCalledOnce();
   expect(publishListeningModeSubtitle).not.toHaveBeenCalled();
   expect(runWithCliGuard).not.toHaveBeenCalled();
@@ -67,14 +65,13 @@ test("falls back to a read-only refresh for a background launch without refresh 
 });
 
 test("publishes coordinator state during a background launch without reading or cycling", async () => {
-  // Given
   const launch = props(
     { operation: "refresh-listening-mode-subtitle", mode: "noise-cancellation", revision: "read-revision" },
     LaunchType.Background,
   );
-  // When
+
   await main(launch);
-  // Then
+
   expect(publishListeningModeSubtitle).toHaveBeenCalledWith("noise-cancellation", "read-revision");
   expect(refreshListeningModeSubtitle).not.toHaveBeenCalled();
   expect(runWithCliGuard).not.toHaveBeenCalled();
@@ -83,36 +80,33 @@ test("publishes coordinator state during a background launch without reading or 
 });
 
 test("resets the coordinator-owned subtitle during a background launch", async () => {
-  // Given
   const launch = props(
     { operation: "refresh-listening-mode-subtitle", mode: null, revision: "read-revision" },
     LaunchType.Background,
   );
-  // When
+
   await main(launch);
-  // Then
+
   expect(publishListeningModeSubtitle).toHaveBeenCalledWith(null, "read-revision");
   expect(runCycleListeningModeCommand).not.toHaveBeenCalled();
   expect(runSetListeningModeCommand).not.toHaveBeenCalled();
 });
 
 test("performs a single delegated set without cycling", async () => {
-  // Given
   const launch = props({ operation: "set", mode: "transparency" });
-  // When
+
   await main(launch);
-  // Then
+
   expect(resetCommandSubtitle).not.toHaveBeenCalled();
   expect(runSetListeningModeCommand).toHaveBeenCalledWith("transparency", { updateCycleSubtitle: true });
   expect(runCycleListeningModeCommand).not.toHaveBeenCalled();
 });
 
 test("rejects invalid programmatic context without changing a mode", async () => {
-  // Given
   const invalid = { operation: "set", mode: "future" } as unknown as SetListeningModeLaunchContext;
-  // When
+
   const result = main(props(invalid));
-  // Then
+
   await expect(result).rejects.toThrow("invalid launch context");
   expect(resetCommandSubtitle).toHaveBeenCalledWith({ channel: "listening-mode" });
   expect(runCycleListeningModeCommand).not.toHaveBeenCalled();
@@ -120,11 +114,10 @@ test("rejects invalid programmatic context without changing a mode", async () =>
 });
 
 test("never treats subtitle-refresh context as a user-initiated set", async () => {
-  // Given
   const launch = props({ operation: "refresh-listening-mode-subtitle", mode: "adaptive", revision: "read-revision" });
-  // When
+
   const result = main(launch);
-  // Then
+
   await expect(result).rejects.toThrow("invalid launch context");
   expect(resetCommandSubtitle).toHaveBeenCalledWith({ channel: "listening-mode" });
   expect(runCycleListeningModeCommand).not.toHaveBeenCalled();

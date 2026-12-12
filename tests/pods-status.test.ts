@@ -18,11 +18,10 @@ function props(launchType: LaunchType = LaunchType.UserInitiated): LaunchProps {
 }
 
 test("uses the interactive CLI guard and shows feedback for a user-initiated status refresh", async () => {
-  // Given
   const launch = props();
-  // When
+
   await main(launch);
-  // Then
+
   expect(runWithCliGuard).toHaveBeenCalledWith(expect.any(Function), {
     onUnavailable: resetStatusSubtitles,
   });
@@ -30,11 +29,10 @@ test("uses the interactive CLI guard and shows feedback for a user-initiated sta
 });
 
 test("runs silently in the background without opening setup", async () => {
-  // Given
   const launch = props(LaunchType.Background);
-  // When
+
   await main(launch);
-  // Then
+
   expect(runStatusRefresh).toHaveBeenCalledWith({ showFeedback: false });
   expect(runWithCliGuard).not.toHaveBeenCalled();
   expect(resetStatusSubtitles).not.toHaveBeenCalled();

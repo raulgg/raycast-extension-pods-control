@@ -109,10 +109,8 @@ test.each([
     expected: { state: "no-value-to-show", actions: ["refresh-pods-status", "manage-cli"] },
   },
 ])("shows an empty card when $name", ({ givenStore, isCliInstalled, isRefreshPodsStatusTurnedOff, expected }) => {
-  // Given
   const confirmedStateStore = givenStore();
 
-  // When
   const card = mapConfirmedStateToCard({
     store: confirmedStateStore,
     isCliInstalled,
@@ -120,6 +118,5 @@ test.each([
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
   });
 
-  // Then
   expect(card.kind === "empty" ? { state: card.state, actions: card.actions } : card).toEqual(expected);
 });

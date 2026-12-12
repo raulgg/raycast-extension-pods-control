@@ -22,8 +22,6 @@ vi.mock("fs", async (importOriginal) => {
 
 vi.mock("@/cli/discovery", () => ({ isCliInstalled: vi.fn() }));
 
-// Raycast receives a render only when the elements under the card's Widget.List change, so each call is a render
-// Raycast would receive.
 const renderWidgetList = vi.hoisted(() => vi.fn());
 
 vi.mock("@raycast/api", async (importOriginal) => {
@@ -64,10 +62,7 @@ function confirmedStore(
   } satisfies ConfirmedStateStore;
 }
 
-/**
- * Replaces `fs.watch` with a watcher the test triggers by file name. `beforeWatchStarts` runs as the widget
- * starts its watch, before any event can reach it.
- */
+// Simulate a write between the initial read and watcher registration.
 function stubFolderWatch(beforeWatchStarts?: () => void) {
   const close = vi.fn();
   let notify: ((eventType: string, fileName: string | null) => void) | undefined;
@@ -84,7 +79,6 @@ function stubFolderWatch(beforeWatchStarts?: () => void) {
   };
 }
 
-// Renders the Pods Status widget into a detached container. `using` unmounts it and removes the container.
 function createWidgetView() {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -151,7 +145,6 @@ function createWidgetView() {
 }
 
 test("shows the store on its first render with isLoading false, then launches Refresh Pods Status", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   stubFolderWatch();
@@ -164,25 +157,20 @@ test("shows the store on its first render with isLoading false, then launches Re
     return launch.promise;
   });
 
-  // When
   await view.render();
 
-  // Then
   expect(view.isLoading()).toBe("false");
   expect(view.layout()).toBe("rows");
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
   expect(rowTextsAtLaunch).toEqual([["AirPods Pro", "Transparency ○", "On ●"]]);
 
-  // When
   await act(async () => launch.resolve());
 
-  // Then
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 });
 
 test("re-reads the store when a watch event names its file, and not for another file", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   const folderWatch = stubFolderWatch();
@@ -192,23 +180,18 @@ test("re-reads the store when a watch event names its file, and not for another 
   await view.render();
   writeStore(support.path, confirmedStore("noise-cancellation", "off"));
 
-  // When
   await folderWatch.emit("subtitle-metadata.json");
 
-  // Then
   expect(vi.mocked(watch).mock.calls[0]?.[0]).toBe(support.path);
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 
-  // When
   await folderWatch.emit("confirmed-state.json");
 
-  // Then
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "Off ○̸"]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 });
 
 test("renders the card again only when a store write changes what it shows", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   const folderWatch = stubFolderWatch();
@@ -219,24 +202,19 @@ test("renders the card again only when a store write changes what it shows", asy
   const rendersBeforeWrites = renderWidgetList.mock.calls.length;
   writeStore(support.path, confirmedStore("transparency", "on", Date.now()));
 
-  // When
   await folderWatch.emit("confirmed-state.json");
   await folderWatch.emit("confirmed-state.json");
 
-  // Then
   expect(renderWidgetList.mock.calls.length - rendersBeforeWrites).toBe(0);
 
-  // When
   writeStore(support.path, confirmedStore("noise-cancellation", "on", Date.now()));
   await folderWatch.emit("confirmed-state.json");
 
-  // Then
   expect(renderWidgetList.mock.calls.length - rendersBeforeWrites).toBe(1);
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "On ●"]);
 });
 
 test("shows a store written between the first render's read and the start of the watch", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   stubFolderWatch(() => writeStore(support.path, confirmedStore("noise-cancellation", "off")));
@@ -244,15 +222,12 @@ test("shows a store written between the first render's read and the start of the
   vi.mocked(launchCommand).mockResolvedValue();
   using view = createWidgetView();
 
-  // When
   await view.render();
 
-  // Then
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "Off ○̸"]);
 });
 
 test("closes the folder watch when the widget refresh ends", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   const folderWatch = stubFolderWatch();
@@ -261,15 +236,12 @@ test("closes the folder watch when the widget refresh ends", async () => {
   using view = createWidgetView();
   await view.render();
 
-  // When
   view.unmount();
 
-  // Then
   expect(folderWatch.close).toHaveBeenCalledTimes(1);
 });
 
 test("offers Open Extension Settings and shows the clock on each feature row after this widget refresh finds Refresh Pods Status turned off", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   stubFolderWatch();
@@ -280,10 +252,8 @@ test("offers Open Extension Settings and shows the clock on each feature row aft
   vi.mocked(openExtensionPreferences).mockResolvedValue();
   using view = createWidgetView();
 
-  // When
   await view.render();
 
-  // Then
   expect(view.cardActions()).toEqual([
     "Cycle Listening Mode",
     "Toggle Conversation Awareness",
@@ -293,15 +263,12 @@ test("offers Open Extension Settings and shows the clock on each feature row aft
   expect(view.rowClockCounts()).toEqual([0, 1, 1]);
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 
-  // When
   await view.clickCardAction("Open Extension Settings");
 
-  // Then
   expect(openExtensionPreferences).toHaveBeenCalledTimes(1);
 });
 
 test("a card action launches its control command user-initiated", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   stubFolderWatch();
@@ -311,17 +278,14 @@ test("a card action launches its control command user-initiated", async () => {
   await view.render();
   vi.mocked(launchCommand).mockClear();
 
-  // When
   await view.clickCardAction("Toggle Conversation Awareness");
 
-  // Then
   expect(vi.mocked(launchCommand).mock.calls).toEqual([
     [{ name: "toggle-conversation-awareness", type: "userInitiated" }],
   ]);
 });
 
 test("shows the CLI not installed card as rows offering Manage CLI when the CLI is missing", async () => {
-  // Given
   using support = createSupportDirectory();
   writeStore(support.path, confirmedStore("transparency", "on"));
   stubFolderWatch();
@@ -329,10 +293,8 @@ test("shows the CLI not installed card as rows offering Manage CLI when the CLI 
   vi.mocked(launchCommand).mockResolvedValue();
   using view = createWidgetView();
 
-  // When
   await view.render();
 
-  // Then
   expect(view.layout()).toBe("rows");
   expect(view.rowIds()).toEqual(["cli-not-installed", "manage-cli"]);
   expect(view.rowTextColor("cli-not-installed")).toBe("raycast-orange");
