@@ -1,7 +1,12 @@
+import {
+  isConversationAwarenessState,
+  type ConfirmedRead,
+  type ConversationAwarenessState,
+  type ListeningModes,
+} from "../features/types";
 import { CliError } from "./errors";
 import { deviceNameFromPayload } from "./protocol";
 import { runCli } from "./transport";
-import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
 import type { CliListeningMode, CliPayload } from "./types";
 
 const CLI_MODE_TOKENS: Record<ListeningModes, CliListeningMode> = {
@@ -29,7 +34,7 @@ export function confirmedListeningMode(payload: CliPayload | null): ListeningMod
 
 export function confirmedConversationAwareness(payload: CliPayload | null): ConversationAwarenessState | null {
   const state = payload?.conversationAwareness;
-  return state === "on" || state === "off" ? state : null;
+  return isConversationAwarenessState(state) ? state : null;
 }
 
 function requireListeningMode(payload: CliPayload): ConfirmedRead<ListeningModes> {

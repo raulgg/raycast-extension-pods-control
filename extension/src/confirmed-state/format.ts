@@ -1,7 +1,12 @@
 import { join } from "path";
 import { environment } from "@raycast/api";
 import { isRecord } from "../cli/protocol";
-import type { ConversationAwarenessState, ListeningModes } from "../features/types";
+import {
+  isConversationAwarenessState,
+  isListeningMode,
+  type ConversationAwarenessState,
+  type ListeningModes,
+} from "../features/types";
 
 // Not Raycast's Cache: a Cache object reads its key index only once, another worker's Cache can
 // rewrite that index and drop keys, and its file names are opaque, so the Pods Status widget
@@ -9,9 +14,16 @@ import type { ConversationAwarenessState, ListeningModes } from "../features/typ
 export const CONFIRMED_STATE_FILE_NAME = "confirmed-state.json";
 export const CONFIRMED_STATE_FORMAT_VERSION = 1;
 
+const READ_OUTCOMES = [
+  "not-connected",
+  "multiple-devices-connected",
+  "unavailable",
+  "not-supported",
+  "read-failed",
+] as const;
+
 /** Why a feature's latest read didn't confirm a state. */
-export type ReadOutcome =
-  "not-connected" | "multiple-devices-connected" | "unavailable" | "not-supported" | "read-failed";
+export type ReadOutcome = (typeof READ_OUTCOMES)[number];
 
 export interface LastConfirmedState<State> {
   state: State;
@@ -33,41 +45,31 @@ export interface ConfirmedStateStore {
   conversationAwareness: FeatureRecord<ConversationAwarenessState> | null;
 }
 
-const LISTENING_MODES: readonly string[] = ["off", "transparency", "adaptive", "noise-cancellation"];
-const CONVERSATION_AWARENESS_STATES: readonly string[] = ["on", "off"];
-const READ_OUTCOMES: readonly string[] = [
-  "not-connected",
-  "multiple-devices-connected",
-  "unavailable",
-  "not-supported",
-  "read-failed",
-];
-
 export function confirmedStateFilePath(): string {
   return join(environment.supportPath, CONFIRMED_STATE_FILE_NAME);
+}
+
+function isReadOutcome(value: unknown): value is ReadOutcome {
+  return (READ_OUTCOMES as readonly unknown[]).includes(value);
 }
 
 function isEpochMilliseconds(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isLastConfirmedState(value: unknown, states: readonly string[]): boolean {
+function isLastConfirmedState(value: unknown, isState: (state: unknown) => boolean): boolean {
   return (
     value === null ||
-    (isRecord(value) &&
-      typeof value.state === "string" &&
-      states.includes(value.state) &&
-      isEpochMilliseconds(value.confirmedAtEpochMilliseconds))
+    (isRecord(value) && isState(value.state) && isEpochMilliseconds(value.confirmedAtEpochMilliseconds))
   );
 }
 
-function isFeatureRecord(value: unknown, states: readonly string[]): boolean {
+function isFeatureRecord(value: unknown, isState: (state: unknown) => boolean): boolean {
   if (value === null) return true;
   return (
     isRecord(value) &&
-    isLastConfirmedState(value.lastConfirmed, states) &&
-    (value.latestReadOutcome === null ||
-      (typeof value.latestReadOutcome === "string" && READ_OUTCOMES.includes(value.latestReadOutcome))) &&
+    isLastConfirmedState(value.lastConfirmed, isState) &&
+    (value.latestReadOutcome === null || isReadOutcome(value.latestReadOutcome)) &&
     (value.deviceName === null || typeof value.deviceName === "string") &&
     isEpochMilliseconds(value.latestReadFinishedAtEpochMilliseconds)
   );
@@ -79,8 +81,8 @@ export function parseConfirmedStateStore(contents: string): ConfirmedStateStore 
   if (
     !isRecord(parsed) ||
     parsed.formatVersion !== CONFIRMED_STATE_FORMAT_VERSION ||
-    !isFeatureRecord(parsed.listeningMode, LISTENING_MODES) ||
-    !isFeatureRecord(parsed.conversationAwareness, CONVERSATION_AWARENESS_STATES)
+    !isFeatureRecord(parsed.listeningMode, isListeningMode) ||
+    !isFeatureRecord(parsed.conversationAwareness, isConversationAwarenessState)
   ) {
     return null;
   }

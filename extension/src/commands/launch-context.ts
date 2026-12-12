@@ -1,4 +1,9 @@
-import type { ListeningModes, ConversationAwarenessState } from "../features/types";
+import {
+  isConversationAwarenessState,
+  isListeningMode,
+  type ConversationAwarenessState,
+  type ListeningModes,
+} from "../features/types";
 
 export type SubtitleRevision = string;
 
@@ -7,13 +12,11 @@ export interface SetListeningModeLaunchContext {
   mode: ListeningModes;
 }
 
-const LISTENING_MODES: ReadonlySet<string> = new Set(["off", "noise-cancellation", "transparency", "adaptive"]);
-
 export function modeFromLaunchContext(context: unknown): ListeningModes | null {
   if (typeof context !== "object" || context === null) return null;
 
   const { operation, mode } = context as Record<string, unknown>;
-  return operation === "set" && typeof mode === "string" && LISTENING_MODES.has(mode) ? (mode as ListeningModes) : null;
+  return operation === "set" && isListeningMode(mode) ? mode : null;
 }
 
 export interface ListeningModeSubtitleRefreshContext {
@@ -36,7 +39,7 @@ export function listeningModeFromSubtitleRefreshContext(context: unknown): Liste
   const { operation, mode } = context as Record<string, unknown>;
   if (operation !== "refresh-listening-mode-subtitle") return undefined;
   if (mode === null) return null;
-  return typeof mode === "string" && LISTENING_MODES.has(mode) ? (mode as ListeningModes) : undefined;
+  return isListeningMode(mode) ? mode : undefined;
 }
 
 export function conversationAwarenessFromSubtitleRefreshContext(
@@ -47,7 +50,7 @@ export function conversationAwarenessFromSubtitleRefreshContext(
   const { operation, state } = context as Record<string, unknown>;
   if (operation !== "refresh-conversation-awareness-subtitle") return undefined;
   if (state === null) return null;
-  return state === "on" || state === "off" ? state : undefined;
+  return isConversationAwarenessState(state) ? state : undefined;
 }
 
 function revisionFromSubtitleRefreshContext(context: unknown, operation: string): SubtitleRevision | undefined {
