@@ -226,6 +226,13 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "status",
+      "title": "Pods Status",
+      "description": "Shows the listening mode and Conversation Awareness of the connected device."
+    }
+  ],
   "preferences": [
     {
       "name": "cliPath",

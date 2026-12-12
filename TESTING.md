@@ -63,15 +63,15 @@ Logs are part of the contract. Any `console.error` or `console.warn` you have no
 
 ## Kinds of test
 
-| Kind        | Files                                                                                | Use when                                                               | Avoid when                              |
-| ----------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------- |
-| Unit        | `tests/**/*.test.ts`, `tests/**/*.test.tsx`, outside `tests/integration/`            | One module's logic or view, with Raycast, the CLI, and the OS stubbed. | The claim needs a real process or lock. |
-| Integration | `tests/integration/**/*.integration.test.ts`, `tests/integration/**/*.macos.test.ts` | Composed modules talking to fake CLI and supervisor processes.         | A unit test can falsify the claim.      |
+| Kind        | Files                                                                                                                         | Use when                                                                                     | Avoid when                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Unit        | `tests/**/*.test.ts`, `tests/**/*.test.tsx`, outside `tests/integration/`                                                     | One module's logic or view, with Raycast, the CLI, and the OS stubbed.                       | The claim needs a real process or lock. |
+| Integration | `tests/integration/**/*.integration.test.ts`, `tests/integration/**/*.macos.test.ts`, `tests/integration/**/*.macos.test.tsx` | Composed modules talking to fake CLI and supervisor processes, or to real macOS file events. | A unit test can falsify the claim.      |
 
 How a test runs:
 
 - Every test runs in Node by default. To render a view, name the file `.test.tsx` and start it with `// @vitest-environment happy-dom`. The file name alone does not switch the environment. These tests still cannot prove native Raycast rendering or HUD fallback.
-- `.macos.test.ts` is for integration tests that need real `lockf`, file descriptors, or revision files. Every case uses `test.skipIf(process.platform !== "darwin")`. Do not stub `lockf`, cut timeouts, or turn off file isolation to speed it up.
+- `.macos.test.ts` is for integration tests that need real `lockf`, file descriptors, revision files, or macOS `fs.watch` events. Name it `.macos.test.tsx` when it renders a view. Every case uses `test.skipIf(process.platform !== "darwin")`. Do not stub `lockf`, cut timeouts, or turn off file isolation to speed it up.
 
 Real devices, native Raycast rendering, HUD fallback, and a real `brew install` are checked manually.
 
