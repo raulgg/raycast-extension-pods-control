@@ -1,11 +1,11 @@
-import { launchCommand, open, showToast, Toast } from "@raycast/api";
+import { launchCommand, showToast, Toast } from "@raycast/api";
 import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { fakeTimers } from "../../fixtures/fake-timers";
 import { createSupportDirectory } from "../../fixtures/support-directory";
 import { recordFeatureReads } from "@/confirmed-state/write";
-import { launchCommandFromAction, openBluetoothSettings } from "@/widgets/status/action-launches";
+import { launchCommandFromAction } from "@/widgets/status/action-launches";
 
 test.each([
   { action: "cycle-listening-mode", expectedLaunch: { name: "cycle-listening-mode", type: "userInitiated" } },
@@ -118,14 +118,3 @@ test.each([
     expect(vi.mocked(showToast).mock.calls).toEqual([[expect.objectContaining({ style: Toast.Style.Failure })]]);
   },
 );
-
-test("Open Bluetooth Settings opens the Bluetooth pane of System Settings", async () => {
-  // Given
-  vi.mocked(open).mockResolvedValue();
-
-  // When
-  await openBluetoothSettings();
-
-  // Then
-  expect(vi.mocked(open).mock.calls).toEqual([["x-apple.systempreferences:com.apple.BluetoothSettings"]]);
-});

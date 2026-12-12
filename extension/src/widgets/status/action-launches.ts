@@ -1,4 +1,4 @@
-import { launchCommand, LaunchType, open, showToast, Toast } from "@raycast/api";
+import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import {
   CLI_SETUP_COMMAND_NAME,
   CYCLE_LISTENING_MODE_COMMAND_NAME,
@@ -9,7 +9,6 @@ import { isCommandTurnedOffError } from "./command-turned-off-error";
 import type { CommandAction } from "./card-model";
 
 const IMMEDIATE_LAUNCH_FAILURE_WAIT_MILLISECONDS = 1_000;
-const BLUETOOTH_SETTINGS_URL = "x-apple.systempreferences:com.apple.BluetoothSettings";
 
 interface CommandLaunch {
   commandName: string;
@@ -95,10 +94,7 @@ export async function launchCommandFromAction(action: CommandAction): Promise<vo
     });
     return;
   }
-  if (immediatelySettledLaunch.hasFailed)
+  if (immediatelySettledLaunch.hasFailed) {
     await reportImmediateLaunchFailure(commandTitle, immediatelySettledLaunch.error);
-}
-
-export async function openBluetoothSettings(): Promise<void> {
-  await open(BLUETOOTH_SETTINGS_URL);
+  }
 }
