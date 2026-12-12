@@ -1,108 +1,96 @@
 # Pods Control
 
-Control AirPods and Beats listening modes (Off, Transparency, Adaptive, Noise Cancellation) along with Conversation Awareness from Raycast.
+Control your AirPods or Beats without leaving the keyboard. When someone stops by your desk, press a hotkey to go from Noise Cancellation to Transparency. Press it again to bring back Noise Cancellation.
+
+Want your music to quiet down when you speak? Turn on **Conversation Awareness**. You can see and change both settings right in Raycast's Root Search with the **Pods Status widget**.
 
 ## Requirements
 
-- macOS.
-- AirPods, alternatively Beats headphones exposing those controls under macOS. Consult the [compatibility matrix](https://github.com/raulgg/pods-control/blob/HEAD/docs/compatibility.md) covering tested models.
-- The [pods-control CLI](https://github.com/raulgg/pods-control), version 0.5.0 or later. Device communication happens through this extension via that tool.
+- A Mac and a [compatible pair of AirPods or Beats](https://github.com/raulgg/pods-control/blob/HEAD/docs/compatibility.md). Available features depend on your model and firmware.
+- [pods-control CLI](https://github.com/raulgg/pods-control) 0.5.0 or later. You can install it from Raycast.
 
 ## Get started
 
 1. Connect your AirPods or Beats to your Mac.
-2. Launch **Manage CLI** then complete its sequence so the CLI gets installed. Homebrew plus Apple's developer tools get verified beforehand.
-3. Within Raycast's extension settings, activate optional commands and enable whichever listening modes **Cycle Listening Mode** should employ.
-4. Assign hotkeys to the commands you use most, for example **Cycle Listening Mode**.
+2. Run **Manage CLI** in Raycast. It checks for Homebrew and Apple's developer tools and guides you through installation.
+3. In Raycast settings, assign a hotkey such as ⌥C to **Cycle Listening Mode**. By default, it alternates between Transparency and Noise Cancellation on devices that support both.
+4. To add the widget, open **Manage Widgets** and choose **Pods Status**.
 
 ## Commands
 
-| Command                           | What it does                                                                                                                   |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Set to Noise Cancellation**     | Sets listening mode to Noise Cancellation.                                                                                     |
-| **Set to Transparency**           | Sets listening mode to Transparency.                                                                                           |
-| **Set to Adaptive**               | Sets listening mode to Adaptive.                                                                                               |
-| **Set to Off**                    | Sets listening mode to Off.                                                                                                    |
-| **Cycle Listening Mode**          | Cycle through the listening modes you enable in the command's preferences. Skips modes your device does not support.           |
-| **Toggle Conversation Awareness** | Turn Conversation Awareness On and Off. Requires a device that supports the feature.                                           |
-| **Refresh Pods Status**           | Reads the device so command subtitles and the Pods Status widget show the confirmed listening mode and Conversation Awareness. |
-| **Manage CLI**                    | Install, update, or repair the CLI. Every screen outlines the following action and supplies it.                                |
+Use a **Set** command to go straight to a particular mode, or use **Cycle Listening Mode** to move through your favorites with one shortcut.
 
-Control commands display a success toast whenever Raycast stays open, plus a HUD once it is shut, such as during hotkey use.
+| Command                           | What it does                                                              |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| **Set to Noise Cancellation**     | Blocks outside sound.                                                     |
+| **Set to Transparency**           | Lets outside sound through.                                               |
+| **Set to Adaptive**               | Blends Noise Cancellation and Transparency based on your surroundings.    |
+| **Set to Off**                    | Uses neither Noise Cancellation nor Transparency.                         |
+| **Cycle Listening Mode**          | Moves to the next enabled listening mode.                                 |
+| **Toggle Conversation Awareness** | Choose whether your music gets quieter when you speak.                    |
+| **Refresh Pods Status**           | Reads both features for the command subtitles and the Pods Status widget. |
+| **Manage CLI**                    | Installs, updates, or repairs the CLI.                                    |
 
-### Turn on Set to Adaptive and Set to Off
+**Set to Adaptive** and **Set to Off** are disabled by default. Enable them in Raycast settings if you want dedicated shortcuts. Adaptive requires a compatible model. For Off, also turn on **Off Listening Mode** in your device settings.
 
-Both commands are disabled by default since support is not universal. Enable the command inside Raycast's extension settings if your devices support Adaptive listening mode.
+### Choose which modes to cycle through
 
-- **Set to Adaptive** requires a model that supports Adaptive.
-- **Set to Off** requires Off Listening Mode on inside device settings.
+In the preferences for **Cycle Listening Mode**, select at least two options under **Modes to Cycle Through**. These choices are independent of the individual **Set** commands.
 
-### See the confirmed state at a glance
+The order is Off → Transparency → Adaptive → Noise Cancellation, then back to the start. Cycling skips modes you haven't selected and modes your device doesn't support.
 
-**Cycle Listening Mode**, **Toggle Conversation Awareness**, plus **Refresh Pods Status** surface the macOS-confirmed state inside their subtitles. Activate the background refresh in the **Refresh Pods Status** command to automatically refresh those subtitles every minute. The **Pods Status widget** shows the same state on a card.
+## See the confirmed state
 
-## Pods Status widget
+After a change, look for a confirmation such as **Set to Noise Cancellation ●**. Raycast can show it as a toast or, when the window is closed, a HUD.
 
-Open **Manage Widgets** in Raycast and add **Pods Status**.
+The subtitles next to **Cycle Listening Mode** and **Toggle Conversation Awareness** show what macOS confirmed. Run **Refresh Pods Status** to read both features again, or turn on its background updates for a status refresh about once a minute.
 
-### What the card shows
+### Pods Status widget
 
-The card shows the device's name, then its confirmed **Listening Mode** and **Conversation Awareness**, one row each. Hover over a row's icon to see which feature it shows. A feature's row is left out if your device doesn't support that feature.
+Keep **Refresh Pods Status** turned on so the widget can request a fresh reading in the background. The card shows your device name and the features it supports. Hover over a row's icon to identify the feature.
 
-- **Unavailable**: macOS doesn't expose that feature right now, for example Conversation Awareness while the device isn't the audio output.
-- **A clock at the end of a row**: the value may be out of date, because the latest read failed or Refresh Pods Status is turned off. Hover over the clock to see when the value was confirmed and why.
-- **—**: there's no confirmed value yet, or the latest read failed and there's no earlier value to show.
+Click the device name to open **Bluetooth Settings**, the listening mode to cycle through your choices, or the Conversation Awareness value to toggle it. Press ⌘K on the card for more actions.
 
-If no device is connected, or several are, the card shows **Not connected** or **Multiple devices** instead, with a row that opens **Bluetooth Settings**. If the CLI isn't installed or Refresh Pods Status is turned off, the card says so, with a row that opens **Manage CLI** or **Extension Settings**.
+- **Unavailable** means macOS isn't reporting the feature right now. For Conversation Awareness, check that your AirPods or Beats are the audio output.
+- **—** means there's no confirmed value to show.
+- A **clock** means the value may be out of date. Hover over it to see why and when the value was last confirmed.
 
-The card updates within a second or two after a command changes a feature. When Raycast refreshes the card, it has **Refresh Pods Status** read the device in the background, unless a read finished in the last 10 seconds, so keep that command turned on.
-
-### Actions
-
-Click the **Listening Mode** row to run **Cycle Listening Mode**, or the **Conversation Awareness** row to run **Toggle Conversation Awareness**. Each command uses its own preferences and shows its usual toast or HUD. Click the device's name to open **Bluetooth Settings**. Press ⌘K on the card to see every action.
-
-**Refresh Pods Status** reads the device again. If that command is turned off, the card offers **Open Extension Settings** instead, so you can turn it back on. A row showing **Unavailable** or **—** offers only Refresh Pods Status.
-
-## Preferences
-
-| Preference                 | Command              | Description                                                                                                                             |
-| -------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **CLI Path**               | Extension            | Complete path toward the `pods-control` binary. Leave it empty to detect the CLI automatically. A supplied path supersedes detection.   |
-| **Modes to Cycle Through** | Cycle Listening Mode | Checkboxes covering Off, Transparency, Adaptive, and Noise Cancellation. Enable at least two. Off and Adaptive are disabled by default. |
+A row showing **Unavailable** or **—** offers **Refresh Pods Status** instead of changing the feature. If that command is turned off, the row offers **Open Extension Settings**.
 
 ## Troubleshooting
 
-### "CLI not found" after installing
+### CLI not installed
 
-Open **Manage CLI**. It detects unlinked or incomplete Homebrew installs and an invalid **CLI Path**, and shows the command or preference that fixes each one. After you follow the steps, choose **Refresh** in that view and run your command again.
+Open **Manage CLI** from Raycast or click **CLI not installed** on the widget. If you choose **Install with Homebrew**, keep Raycast running. Installation can take several minutes. Run your original command again afterward.
 
-### "Not connected"
+Already installed? Check **CLI Path** in the extension preferences. Leave it blank for automatic detection, or enter the full path to the executable. **Manage CLI** also suggests repairs for incomplete or unlinked Homebrew installs. After a repair, choose **Refresh**.
 
-**Refresh Pods Status** and the Pods Status widget report **Not connected** if no AirPods or Beats are connected. Connect your device to your Mac. If several compatible devices are connected, disconnect the extras as the extension does not choose between devices.
+### Not connected or Multiple devices
+
+Open **Bluetooth Settings** and connect just the pair you want to control. Pods Control won't choose between multiple compatible devices.
 
 ### Adaptive or Conversation Awareness is not supported
 
-Whether Adaptive or Conversation Awareness is supported depends on your device's model and firmware. Check the [compatibility matrix](https://github.com/raulgg/pods-control/blob/HEAD/docs/compatibility.md). No extension setting adds support your model does not have.
+Check your model in the [compatibility matrix](https://github.com/raulgg/pods-control/blob/HEAD/docs/compatibility.md). If cycling fails, make sure your device supports at least two of the modes you selected.
 
-### "Off was not set"
+### Off was not set
 
-Your device was never set to Off. The Off listening mode only appears when the setting is on in the device's settings.
+**Off was not set** means macOS did not confirm Off. Turn on **Off Listening Mode** in your device settings. If you do not want Off, clear it in **Modes to Cycle Through** and turn off **Set to Off**.
 
-1. Open AirPods or Beats settings on your Mac then turn on Off Listening Mode.
-2. Activate **Set to Off** inside Raycast's extension settings, enable Off in **Modes to Cycle Through**, or do both.
+### Problems after a macOS update
 
-The CLI caches whether Off Listening Mode is on. See its [note on cached Off availability](https://github.com/raulgg/pods-control/blob/HEAD/docs/cli.md#cached-allow-off-availability).
-
-If you don't want to use Off Listening Mode, turn it off under **Modes to Cycle Through** and turn off **Set to Off**.
-
-### Commands stopped working after a macOS update
-
-Inspect the compatibility matrix. Afterward update the CLI via **Manage CLI** or `brew upgrade raulgg/tap/pods-control`. A completed install never proves device support.
+Open **Manage CLI** to check for updates. If prompted, install Apple's developer tools and choose **Refresh**. For a Homebrew install, choose **Update with Homebrew**. For a source install, use **Copy Source Install Command** and run the command in Terminal.
 
 ## Report a bug
 
-Open an issue in the [development repository](https://github.com/raulgg/raycast-extension-pods-control/issues). When the fault clearly sits in the CLI or your device, file it inside the [pods-control CLI repository](https://github.com/raulgg/pods-control/issues) instead. Once a command fails, pick **Copy Error** on its toast then insert that text into your report.
+Report an extension issue in the [development repository](https://github.com/raulgg/raycast-extension-pods-control/issues). Report a CLI or device issue in the [pods-control repository](https://github.com/raulgg/pods-control/issues).
+
+If the toast offers **Copy Error**, read the copied text before you include it. It can include output from the CLI.
 
 ## Privacy and security
 
-The extension only runs the CLI locally on your Mac, and no analytics are ever gathered. Private macOS audio interfaces plus a companion library that tweaks an entitlement check within its own process get used by the CLI. Accessibility permission and elevated privileges remain unnecessary. Those interfaces may shift with any macOS update from Apple. Consult the CLI's [security and trust model](https://github.com/raulgg/pods-control/blob/HEAD/SECURITY.md) prior to installation. A small local cache is retained by the CLI, documented in its [reference](https://github.com/raulgg/pods-control/blob/HEAD/docs/cli.md#cached-allow-off-availability).
+The extension runs the CLI on your Mac and saves the last confirmed state and device name there so the widget can display them between reads.
+
+**Manage CLI** uses Homebrew for installation and updates. For source installs, it checks GitHub for the latest release.
+
+The CLI uses a private Apple audio API that can change with macOS updates. Review the CLI's [security and trust model](https://github.com/raulgg/pods-control/blob/HEAD/SECURITY.md) before installing it.
