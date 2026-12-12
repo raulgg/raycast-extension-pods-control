@@ -21,8 +21,8 @@ Pods Control has eight Raycast command entry points in `extension/src/` and one 
 | Understand setup detection or installation                    | `extension/src/setup/detection.ts`, `developer-tools.ts`, `latest-release.ts`, `installation.ts`                   |
 | Understand the pre-command CLI check                          | `extension/src/setup/guard.ts`, `navigation.ts`                                                                    |
 | Understand Homebrew termination and locking                   | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                             |
-| Change what the Pods Status widget's card shows               | `extension/src/widgets/status/card.ts`                                                                             |
-| Follow a Pods Status widget launch or action                  | `extension/src/widgets/status/launches.ts`, `view.tsx`                                                             |
+| Change what the Pods Status widget's card shows               | `extension/src/widgets/status/card.ts`, `empty-cards.ts`, `feature-rows.ts`, `rows-card.ts`                        |
+| Follow a Pods Status widget launch or action                  | `extension/src/widgets/status/status-refresh-request.ts`, `card-actions.ts`, `action-launches.ts`                  |
 | Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/format.ts`, `read.ts`, `write.ts`                                                   |
 | Change state labels or symbols                                | `extension/src/features/presentation.ts`                                                                           |
 | Change control toasts or error actions                        | `extension/src/feedback/`                                                                                          |
@@ -63,7 +63,7 @@ flowchart TD
   ConfirmedState --> Protocol
   ConfirmedState --> Files[files: atomic writes]
   Subtitles --> Files
-  WidgetEntry[Pods Status widget entry point] --> WidgetStatus[widgets/status: card, launches, view]
+  WidgetEntry[Pods Status widget entry point] --> WidgetStatus[widgets/status: view, card, card actions, status refresh request]
   WidgetStatus --> ConfirmedState
   WidgetStatus --> Discovery
   WidgetStatus --> Domain
