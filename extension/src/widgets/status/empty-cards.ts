@@ -177,10 +177,10 @@ export function createNoValueToShowCard(
 }
 
 /**
- * The empty card the CLI and the store call for before any feature row is built, or null when the card can
- * show feature rows.
+ * The CLI missing card, the not read yet card (or the Refresh Pods Status turned off card in its place), or the
+ * connection card, or null when none applies and the card can show feature rows.
  */
-export function chooseEmptyCardBeforeFeatureRows(
+export function chooseCliMissingNotReadYetOrConnectionCard(
   { store, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
   refreshPodsStatusOrSettingsAction: CardAction,
 ): EmptyCard | null {

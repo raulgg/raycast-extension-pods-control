@@ -63,7 +63,7 @@ function renderActionPanel(actions: CardAction[]) {
 
 // Every row's title is empty and its text is in the subtitle, so all text starts in one column: Raycast keeps
 // the title-to-subtitle spacing even for an empty title.
-function renderRow(row: RenderableRow) {
+function renderCardRow(row: RenderableRow) {
   const { iconTintColor, textColor } = ROW_EMPHASIS_COLORS[row.emphasis];
   return (
     <Widget.List.Item
@@ -81,7 +81,7 @@ function renderRow(row: RenderableRow) {
 function PodsStatusCard({ card }: { card: Card }) {
   return (
     <Widget.List layout="rows" isLoading={false} actions={renderActionPanel(card.actions)}>
-      {createRenderableRows(card).map(renderRow)}
+      {createRenderableRows(card).map(renderCardRow)}
     </Widget.List>
   );
 }

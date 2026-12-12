@@ -40,18 +40,18 @@ export const COMMAND_ACTION_LAUNCHES: Record<CommandAction, CommandLaunch> = {
   },
 };
 
-type SettledLaunch = { hasFailed: false } | { hasFailed: true; error: unknown };
+type LaunchOutcome = { hasFailed: false } | { hasFailed: true; error: unknown };
 
 const LAUNCH_STILL_RUNNING = Symbol("launch still running");
 
-function waitForImmediatelySettledLaunch(
-  settledLaunch: Promise<SettledLaunch>,
-): Promise<SettledLaunch | typeof LAUNCH_STILL_RUNNING> {
+function waitForImmediateLaunchOutcome(
+  launchOutcome: Promise<LaunchOutcome>,
+): Promise<LaunchOutcome | typeof LAUNCH_STILL_RUNNING> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const stillRunning = new Promise<typeof LAUNCH_STILL_RUNNING>((resolve) => {
     timeout = setTimeout(() => resolve(LAUNCH_STILL_RUNNING), IMMEDIATE_LAUNCH_FAILURE_WAIT_MILLISECONDS);
   });
-  return Promise.race([settledLaunch, stillRunning]).finally(() => clearTimeout(timeout));
+  return Promise.race([launchOutcome, stillRunning]).finally(() => clearTimeout(timeout));
 }
 
 function logLaunchFailure(commandTitle: string, error: unknown): void {
@@ -82,19 +82,19 @@ async function reportImmediateLaunchFailure(commandTitle: string, error: unknown
  */
 export async function launchCommandFromAction(action: CommandAction): Promise<void> {
   const { commandName, commandTitle, launchType } = COMMAND_ACTION_LAUNCHES[action];
-  const settledLaunch = launchCommand({ name: commandName, type: launchType }).then(
-    (): SettledLaunch => ({ hasFailed: false }),
-    (error: unknown): SettledLaunch => ({ hasFailed: true, error }),
+  const launchOutcome = launchCommand({ name: commandName, type: launchType }).then(
+    (): LaunchOutcome => ({ hasFailed: false }),
+    (error: unknown): LaunchOutcome => ({ hasFailed: true, error }),
   );
 
-  const immediatelySettledLaunch = await waitForImmediatelySettledLaunch(settledLaunch);
-  if (immediatelySettledLaunch === LAUNCH_STILL_RUNNING) {
-    void settledLaunch.then((lateSettledLaunch) => {
-      if (lateSettledLaunch.hasFailed) logLaunchFailure(commandTitle, lateSettledLaunch.error);
+  const immediateLaunchOutcome = await waitForImmediateLaunchOutcome(launchOutcome);
+  if (immediateLaunchOutcome === LAUNCH_STILL_RUNNING) {
+    void launchOutcome.then((lateLaunchOutcome) => {
+      if (lateLaunchOutcome.hasFailed) logLaunchFailure(commandTitle, lateLaunchOutcome.error);
     });
     return;
   }
-  if (immediatelySettledLaunch.hasFailed) {
-    await reportImmediateLaunchFailure(commandTitle, immediatelySettledLaunch.error);
+  if (immediateLaunchOutcome.hasFailed) {
+    await reportImmediateLaunchFailure(commandTitle, immediateLaunchOutcome.error);
   }
 }
