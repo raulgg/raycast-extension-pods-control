@@ -11,11 +11,12 @@ const dependencies = {
   cli: ["features"],
   controls: ["features", "cli", "commands", "confirmed-state", "feedback", "setup", "subtitles"],
   status: ["features", "cli", "commands", "confirmed-state", "feedback", "subtitles"],
-  subtitles: ["features", "cli", "commands", "confirmed-state"],
-  "confirmed-state": ["features", "cli"],
+  subtitles: ["features", "cli", "commands", "confirmed-state", "files"],
+  "confirmed-state": ["features", "cli", "files"],
   setup: ["cli", "commands", "feedback", "homebrew"],
   homebrew: [],
   feedback: [],
+  files: [],
 };
 const folders = Object.keys(dependencies);
 

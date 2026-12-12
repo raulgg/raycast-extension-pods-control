@@ -1,8 +1,9 @@
 import { spawn } from "child_process";
 import { randomUUID } from "crypto";
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "fs";
+import { closeSync, mkdirSync, openSync, readFileSync } from "fs";
 import { join } from "path";
 import { environment, updateCommandMetadata } from "@raycast/api";
+import { writeFileAtomically } from "../files/write-file-atomically";
 import type { SubtitleRevision } from "../commands/launch-context";
 
 // Raycast runs commands and widgets as worker threads in one Node process, and a command can only
@@ -134,19 +135,7 @@ function readRevisionState(): RevisionState {
 }
 
 function writeRevisionState(state: RevisionState): void {
-  const statePath = pathFor(REVISION_STATE_NAME);
-  const temporaryPath = `${statePath}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporaryPath, JSON.stringify(state), { encoding: "utf8", mode: 0o600 });
-    renameSync(temporaryPath, statePath);
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      // The state file may not have been created before the write failed.
-    }
-    throw error;
-  }
+  writeFileAtomically(pathFor(REVISION_STATE_NAME), JSON.stringify(state));
 }
 
 async function reserveSubtitleRevisionUnderMetadataLock(channel: SubtitleChannel): Promise<SubtitleRevision> {

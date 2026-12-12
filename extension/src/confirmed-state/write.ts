@@ -1,8 +1,8 @@
-import { randomUUID } from "crypto";
-import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "fs";
+import { mkdirSync } from "fs";
 import { environment } from "@raycast/api";
 import { CliError } from "../cli/errors";
 import { deviceNameFromPayload } from "../cli/protocol";
+import { writeFileAtomically } from "../files/write-file-atomically";
 import {
   CONFIRMED_STATE_FORMAT_VERSION,
   confirmedStateFilePath,
@@ -65,25 +65,12 @@ function createNextFeatureRecord<State>(
   };
 }
 
-function writeConfirmedStateStoreAtomically(store: ConfirmedStateStore): void {
+function writeConfirmedStateStore(store: ConfirmedStateStore): void {
   mkdirSync(environment.supportPath, { recursive: true });
-  const storePath = confirmedStateFilePath();
-  // Commands and widgets are worker threads in one process, so process.pid can't name the file.
-  const temporaryPath = `${storePath}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporaryPath, JSON.stringify({ formatVersion: CONFIRMED_STATE_FORMAT_VERSION, ...store }), {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-    renameSync(temporaryPath, storePath);
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      // The temporary file may not have been created before the write failed.
-    }
-    throw error;
-  }
+  writeFileAtomically(
+    confirmedStateFilePath(),
+    JSON.stringify({ formatVersion: CONFIRMED_STATE_FORMAT_VERSION, ...store }),
+  );
 }
 
 /**
@@ -95,7 +82,7 @@ export function recordSettledConfirmedStateReports(settledReports: SettledConfir
   try {
     const readFinishedAtEpochMilliseconds = Date.now();
     const store = readConfirmedStateStore();
-    writeConfirmedStateStoreAtomically({
+    writeConfirmedStateStore({
       listeningMode: settledReports.listeningMode
         ? createNextFeatureRecord(store.listeningMode, settledReports.listeningMode, readFinishedAtEpochMilliseconds)
         : store.listeningMode,
