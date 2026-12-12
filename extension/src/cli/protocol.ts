@@ -18,6 +18,11 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+export function deviceNameFromPayload(payload: CliPayload | null): string | null {
+  const device = payload?.device;
+  return typeof device === "string" && device.length > 0 ? device : null;
+}
+
 function resourceForArgs(args: readonly string[]): CliResource | undefined {
   if (args.includes("listening-mode")) return "listeningMode";
   if (args.includes("conversation-awareness")) return "conversationAwareness";

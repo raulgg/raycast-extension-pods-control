@@ -1,15 +1,26 @@
+import { mkdirSync } from "fs";
+import { join } from "path";
 import { Clipboard, launchCommand, LaunchType, showToast, Toast, updateCommandMetadata } from "@raycast/api";
 import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
 import { createSupportDirectory } from "../fixtures/support-directory";
+import type { ConfirmedStateStore } from "@/confirmed-state/format";
+import type { ConversationAwarenessState, ListeningModes } from "@/features/types";
 import * as PodsControlCli from "@/cli/client";
 import { CliError } from "@/cli/errors";
+import { readConfirmedStateStore } from "@/confirmed-state/read";
 import { refreshStatus, resetStatusSubtitles, runStatusRefresh } from "@/status/refresh";
+import * as Coordination from "@/subtitles/coordination";
 
 vi.mock("@/cli/client", () => ({
   getConversationAwareness: vi.fn(),
   getListeningMode: vi.fn(),
 }));
+
+vi.mock("@/subtitles/coordination", async (importOriginal) => {
+  const actual = await importOriginal<typeof Coordination>();
+  return { ...actual, withSubtitleSnapshotOperation: vi.fn(actual.withSubtitleSnapshotOperation) };
+});
 
 const mockLaunchCommand = vi.mocked(launchCommand);
 
@@ -32,6 +43,25 @@ function makeToast(): Toast {
   } as unknown as Toast;
 }
 
+/** Stub the CLI to confirm each given state on "AirPods Pro". A feature left out stays unstubbed. */
+function stubConfirmedStateReports({
+  listeningMode,
+  conversationAwareness,
+}: {
+  listeningMode?: ListeningModes;
+  conversationAwareness?: ConversationAwarenessState;
+}): void {
+  if (listeningMode) {
+    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({ state: listeningMode, deviceName: "AirPods Pro" });
+  }
+  if (conversationAwareness) {
+    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({
+      state: conversationAwareness,
+      deviceName: "AirPods Pro",
+    });
+  }
+}
+
 // These workflows use macOS lockf and must retain real OS locking.
 
 test.skipIf(process.platform !== "darwin")(
@@ -39,8 +69,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
     // When
     const result = await refreshStatus();
     // Then
@@ -92,8 +121,7 @@ test.skipIf(process.platform !== "darwin").each([
 ])("retains successful reads when subtitle dispatch fails for $name", async ({ listeningFails, conversationFails }) => {
   // Given
   using supportDirectory = createSupportDirectory();
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+  stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
   const listeningError = new Error("Cycle Listening Mode is disabled");
   const conversationError = new Error("Conversation Awareness is disabled");
   mockLaunchCommand.mockImplementation(async ({ name }) => {
@@ -120,7 +148,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation" });
     vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
     // When
     await refreshStatus();
@@ -145,8 +173,6 @@ test.skipIf(process.platform !== "darwin").each([
 ] as const)("publishes the appropriate subtitle for %s", async (code, subtitle) => {
   // Given
   using supportDirectory = createSupportDirectory();
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
   const error = new CliError(code);
   vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(error);
   vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(error);
@@ -162,13 +188,13 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     vi.mocked(PodsControlCli.getListeningMode)
-      .mockResolvedValueOnce("noise-cancellation")
+      .mockResolvedValueOnce({ state: "noise-cancellation", deviceName: "AirPods Pro" })
       .mockRejectedValueOnce(new CliError("no-device"))
-      .mockResolvedValueOnce("transparency");
+      .mockResolvedValueOnce({ state: "transparency", deviceName: "AirPods Pro" });
     vi.mocked(PodsControlCli.getConversationAwareness)
-      .mockResolvedValueOnce("on")
+      .mockResolvedValueOnce({ state: "on", deviceName: "AirPods Pro" })
       .mockRejectedValueOnce(new CliError("no-device"))
-      .mockResolvedValueOnce("off");
+      .mockResolvedValueOnce({ state: "off", deviceName: "AirPods Pro" });
     // When
     await refreshStatus();
     // Then
@@ -193,7 +219,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation" });
     vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("no-device"));
     // When
     await refreshStatus();
@@ -237,10 +263,10 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     vi.mocked(PodsControlCli.getListeningMode)
-      .mockResolvedValueOnce("noise-cancellation")
+      .mockResolvedValueOnce({ state: "noise-cancellation", deviceName: "AirPods Pro" })
       .mockRejectedValue(new Error("timeout"));
     vi.mocked(PodsControlCli.getConversationAwareness)
-      .mockResolvedValueOnce("on")
+      .mockResolvedValueOnce({ state: "on", deviceName: "AirPods Pro" })
       .mockRejectedValue(new Error("timeout"));
     // When
     await refreshStatus();
@@ -258,8 +284,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
     // When
     await resetStatusSubtitles();
     // Then
@@ -281,8 +306,7 @@ test.skipIf(process.platform !== "darwin")(
 test.skipIf(process.platform !== "darwin")("logs rejected subtitle launches during setup fallback", async () => {
   // Given
   using supportDirectory = createSupportDirectory();
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+  stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
   const error = new Error("Cycle Listening Mode is disabled");
   expectConsoleError("Failed to dispatch Cycle Listening Mode subtitle refresh", error);
   mockLaunchCommand.mockRejectedValueOnce(error);
@@ -295,8 +319,7 @@ test.skipIf(process.platform !== "darwin")("logs rejected subtitle launches duri
 test.skipIf(process.platform !== "darwin")("stays silent on a scheduled refresh", async () => {
   // Given
   using supportDirectory = createSupportDirectory();
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+  stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
   // When
   await runStatusRefresh({ showFeedback: false });
   // Then
@@ -309,8 +332,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
     const listeningError = new Error("Cycle Listening Mode is disabled");
     const conversationError = new Error("Conversation Awareness is disabled");
     expectConsoleError("Failed to dispatch Cycle Listening Mode subtitle refresh", listeningError);
@@ -328,8 +350,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
     // When
@@ -351,8 +372,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
     const toast = makeToast();
     const error = new Error("Cycle Listening Mode is disabled");
     mockShowToast.mockResolvedValueOnce(toast);
@@ -378,7 +398,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation" });
     vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
     const toast = makeToast();
     const launchError = new Error("Cycle Listening Mode is disabled");
@@ -402,7 +422,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation" });
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
     vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("unsupported"));
@@ -423,7 +443,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation" });
     vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("no-device"));
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
@@ -444,7 +464,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError("unavailable"));
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    stubConfirmedStateReports({ conversationAwareness: "on" });
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
     // When
@@ -465,7 +485,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using supportDirectory = createSupportDirectory();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation" });
     vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("read-error"));
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
@@ -538,4 +558,79 @@ test.skipIf(process.platform !== "darwin")("still reports subtitle dispatch fail
   );
   expect(toast.primaryAction).toEqual(expect.objectContaining({ title: "Copy Error" }));
   expect(toast.show).toHaveBeenCalledOnce();
+});
+
+test.skipIf(process.platform !== "darwin")(
+  "records the last confirmed state before the status refresh releases the lock",
+  async () => {
+    // Given
+    using supportDirectory = createSupportDirectory();
+    stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
+    let storeWhileLocked: ConfirmedStateStore | undefined;
+    // The status refresh dispatches the subtitle refreshes while it still holds the lock.
+    mockLaunchCommand.mockImplementation(async ({ name }) => {
+      if (name === "cycle-listening-mode") storeWhileLocked = readConfirmedStateStore();
+    });
+    // When
+    await refreshStatus();
+    // Then
+    expect(storeWhileLocked?.listeningMode).toMatchObject({
+      lastConfirmed: { state: "noise-cancellation" },
+      latestReadOutcome: null,
+      deviceName: "AirPods Pro",
+    });
+    expect(storeWhileLocked?.conversationAwareness).toMatchObject({
+      lastConfirmed: { state: "on" },
+      latestReadOutcome: null,
+      deviceName: "AirPods Pro",
+    });
+  },
+);
+
+test.skipIf(process.platform !== "darwin")(
+  "still publishes the status subtitle when the last confirmed state can't be recorded",
+  async () => {
+    // Given
+    using supportDirectory = createSupportDirectory();
+    mkdirSync(join(supportDirectory.path, "confirmed-state.json"));
+    stubConfirmedStateReports({ listeningMode: "transparency", conversationAwareness: "off" });
+    expectConsoleError(
+      "Failed to record the last confirmed state",
+      expect.objectContaining({ code: "EISDIR", syscall: "rename" }),
+    );
+    // When
+    await refreshStatus();
+    // Then
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Transparency ○ · CA ○̸" });
+  },
+);
+
+test.skipIf(process.platform !== "darwin")("keeps the last confirmed state when a later read fails", async () => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  vi.mocked(PodsControlCli.getListeningMode)
+    .mockResolvedValueOnce({ state: "noise-cancellation", deviceName: "AirPods Pro" })
+    .mockRejectedValueOnce(new Error("timeout"));
+  vi.mocked(PodsControlCli.getConversationAwareness)
+    .mockResolvedValueOnce({ state: "on", deviceName: "AirPods Pro" })
+    .mockRejectedValueOnce(new CliError("unavailable"));
+  await refreshStatus();
+  // When
+  await refreshStatus();
+  // Then
+  expect(readConfirmedStateStore()).toMatchObject({
+    listeningMode: { lastConfirmed: { state: "noise-cancellation" }, latestReadOutcome: "read-failed" },
+    conversationAwareness: { lastConfirmed: { state: "on" }, latestReadOutcome: "unavailable" },
+  });
+});
+
+test.skipIf(process.platform !== "darwin")("records nothing when the status refresh cannot take the lock", async () => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  stubConfirmedStateReports({ listeningMode: "noise-cancellation", conversationAwareness: "on" });
+  vi.mocked(Coordination.withSubtitleSnapshotOperation).mockRejectedValueOnce(new Error("lock unavailable"));
+  // When
+  await refreshStatus();
+  // Then
+  expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
 });

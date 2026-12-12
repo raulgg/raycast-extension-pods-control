@@ -6,9 +6,10 @@ import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
 import { deferred } from "../fixtures/deferred";
 import { createSupportDirectory } from "../fixtures/support-directory";
-import type { ListeningModes } from "@/features/types";
+import type { ConfirmedStateReport, ListeningModes } from "@/features/types";
 import * as PodsControlCli from "@/cli/client";
 import { type ListeningModeSubtitleRefreshContext } from "@/commands/launch-context";
+import { readConfirmedStateStore } from "@/confirmed-state/read";
 import { runToggleConversationAwarenessCommand } from "@/controls/conversation-awareness";
 import { runSetListeningModeCommand } from "@/controls/listening-mode";
 import cycleListeningMode from "@/cycle-listening-mode";
@@ -48,10 +49,13 @@ function runLockf(path: string, timeout: string): Promise<number | null> {
 
 // The device is in Transparency with Conversation Awareness Off, and every CLI call succeeds.
 function stubDevice() {
-  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("transparency");
-  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue("noise-cancellation");
-  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("off");
-  vi.mocked(PodsControlCli.setConversationAwareness).mockResolvedValue("on");
+  vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({ state: "transparency", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue({
+    state: "noise-cancellation",
+    deviceName: "AirPods Pro",
+  });
+  vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "off", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.setConversationAwareness).mockResolvedValue({ state: "on", deviceName: "AirPods Pro" });
 }
 
 // These workflows use macOS lockf and must retain real OS locking.
@@ -80,8 +84,8 @@ test.skipIf(process.platform !== "darwin")(
     using supportDirectory = createSupportDirectory();
     stubDevice();
     vi.mocked(PodsControlCli.setListeningMode).mockImplementationOnce(async () => {
-      vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("adaptive");
-      return "adaptive";
+      vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({ state: "adaptive", deviceName: "AirPods Pro" });
+      return { state: "adaptive", deviceName: "AirPods Pro" };
     });
     mockLaunchCommand.mockImplementation(async ({ name, context }) => {
       if (name === "pods-status") {
@@ -110,7 +114,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const listeningRead = deferred<ListeningModes>();
+    const listeningRead = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.getListeningMode).mockReturnValue(listeningRead.promise);
     // When
     const refreshPromise = refreshStatus();
@@ -122,7 +126,7 @@ test.skipIf(process.platform !== "darwin")(
       await Promise.resolve();
       // Then
       expect(PodsControlCli.setListeningMode).not.toHaveBeenCalled();
-      listeningRead.resolve("transparency");
+      listeningRead.resolve({ state: "transparency", deviceName: "AirPods Pro" });
       // When
       await Promise.all([refreshPromise, controlPromise]);
       // Then
@@ -131,7 +135,7 @@ test.skipIf(process.platform !== "darwin")(
         vi.mocked(PodsControlCli.setListeningMode).mock.invocationCallOrder[0],
       );
     } finally {
-      listeningRead.resolve("transparency");
+      listeningRead.resolve({ state: "transparency", deviceName: "AirPods Pro" });
       await Promise.allSettled(running);
     }
   },
@@ -143,13 +147,13 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const firstRead = deferred<ListeningModes>();
+    const firstRead = deferred<ConfirmedStateReport<ListeningModes>>();
     let readCount = 0;
     vi.mocked(PodsControlCli.getListeningMode).mockImplementation(() => {
       if (readCount++ === 0) {
         return firstRead.promise;
       }
-      return Promise.resolve("noise-cancellation");
+      return Promise.resolve({ state: "noise-cancellation", deviceName: "AirPods Pro" });
     });
     // When
     const firstRefresh = refreshStatus();
@@ -161,7 +165,7 @@ test.skipIf(process.platform !== "darwin")(
       await Promise.resolve();
       // Then
       expect(PodsControlCli.getListeningMode).toHaveBeenCalledOnce();
-      firstRead.resolve("transparency");
+      firstRead.resolve({ state: "transparency", deviceName: "AirPods Pro" });
       // When
       await firstRefresh;
       await vi.waitFor(() => expect(PodsControlCli.getListeningMode).toHaveBeenCalledTimes(2));
@@ -172,7 +176,7 @@ test.skipIf(process.platform !== "darwin")(
         "Noise Cancellation ● · CA ○̸",
       ]);
     } finally {
-      firstRead.resolve("transparency");
+      firstRead.resolve({ state: "transparency", deviceName: "AirPods Pro" });
       await Promise.allSettled(running);
     }
   },
@@ -184,7 +188,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const setResult = deferred<ListeningModes>();
+    const setResult = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.setListeningMode).mockReturnValue(setResult.promise);
     // When
     const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
@@ -196,7 +200,7 @@ test.skipIf(process.platform !== "darwin")(
       await Promise.resolve();
       // Then
       expect(mockUpdateCommandMetadata).not.toHaveBeenCalled();
-      setResult.resolve("noise-cancellation");
+      setResult.resolve({ state: "noise-cancellation", deviceName: "AirPods Pro" });
       // When
       await Promise.all([controlPromise, resetPromise]);
       // Then
@@ -205,7 +209,7 @@ test.skipIf(process.platform !== "darwin")(
         { subtitle: "Pods Control" },
       ]);
     } finally {
-      setResult.resolve("noise-cancellation");
+      setResult.resolve({ state: "noise-cancellation", deviceName: "AirPods Pro" });
       await Promise.allSettled(running);
     }
   },
@@ -291,7 +295,10 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue("noise-cancellation");
+    vi.mocked(PodsControlCli.getListeningMode).mockResolvedValue({
+      state: "noise-cancellation",
+      deviceName: "AirPods Pro",
+    });
     // When
     await cycleListeningMode({
       launchType: LaunchType.Background,
@@ -311,7 +318,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue("on");
+    vi.mocked(PodsControlCli.getConversationAwareness).mockResolvedValue({ state: "on", deviceName: "AirPods Pro" });
     // When
     await toggleConversationAwareness({
       launchType: LaunchType.Background,
@@ -352,7 +359,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const setResult = deferred<ListeningModes>();
+    const setResult = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.setListeningMode).mockReturnValue(setResult.promise);
     // When
     const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
@@ -362,10 +369,29 @@ test.skipIf(process.platform !== "darwin")(
       // Then
       await expect(runLockf(lockPath, "0")).resolves.toBe(75);
     } finally {
-      setResult.resolve("noise-cancellation");
+      setResult.resolve({ state: "noise-cancellation", deviceName: "AirPods Pro" });
       await controlPromise;
     }
     // Then
     await expect(runLockf(lockPath, "0")).resolves.toBe(0);
   },
 );
+
+test.skipIf(process.platform !== "darwin")("a background subtitle dispatch records nothing", async () => {
+  // Given
+  using supportDirectory = createSupportDirectory();
+  stubDevice();
+  // When
+  await cycleListeningMode({
+    launchType: LaunchType.Background,
+    arguments: undefined,
+    launchContext: { operation: "refresh-listening-mode-subtitle", mode: "adaptive", revision: "dispatch-revision" },
+  } as never);
+  await toggleConversationAwareness({
+    launchType: LaunchType.Background,
+    arguments: undefined,
+    launchContext: { operation: "refresh-conversation-awareness-subtitle", state: "on", revision: "dispatch-revision" },
+  } as never);
+  // Then
+  expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
+});

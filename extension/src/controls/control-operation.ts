@@ -1,9 +1,19 @@
 import { launchCommand, LaunchType } from "@raycast/api";
 import { CliError } from "../cli/errors";
+import { type CliPayload } from "../cli/types";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { PODS_STATUS_COMMAND_NAME } from "../commands/names";
 import { type ToastManager } from "../feedback/toast-manager";
 import { type SubtitleChannel, withSubtitleOperation } from "../subtitles/coordination";
+import type { ConfirmedStateReport } from "../features/types";
+
+/** The confirmed state a failed CLI action still reported, if any. */
+export function extractConfirmedStateReportFromError<State>(
+  error: unknown,
+  buildReport: (payload: CliPayload | null) => ConfirmedStateReport<State> | null,
+): ConfirmedStateReport<State> | null {
+  return error instanceof CliError ? buildReport(error.payload) : null;
+}
 
 const OFF_NOT_SET_HINT =
   "macOS did not confirm Off after the requested change. Off Listening Mode may be turned off in your AirPods or Beats settings; " +

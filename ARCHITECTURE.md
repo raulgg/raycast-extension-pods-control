@@ -6,23 +6,24 @@ Pods Control has eight Raycast command entrypoints in `extension/src/`. Keep tho
 
 ## Finding the code
 
-| Task                                               | Start here                                                                                                         |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Follow a set command                               | `extension/src/set-*.ts` → `controls/delegate-listening-mode.ts` → Cycle entrypoint → `controls/listening-mode.ts` |
-| Change cycling or Conversation Awareness logic     | `extension/src/controls/`                                                                                          |
-| Understand a background launch payload             | `extension/src/commands/launch-context.ts`                                                                         |
-| Follow combined status reads and subtitle dispatch | `extension/src/status/refresh.ts`                                                                                  |
-| Understand subtitle ordering across processes      | `extension/src/subtitles/coordination.ts`                                                                          |
-| Inspect CLI arguments and confirmed-state handling | `extension/src/cli/client.ts`                                                                                      |
-| Inspect CLI version comparison                     | `extension/src/cli/version.ts`                                                                                     |
-| Inspect executable discovery and search paths      | `extension/src/cli/discovery.ts`, `extension/src/cli/preferences.ts`                                               |
-| Inspect JSON validation or error classification    | `extension/src/cli/protocol.ts`, `extension/src/cli/errors.ts`, `extension/src/cli/transport.ts`                   |
-| Change CLI setup screens or actions                | `extension/src/setup/screens.ts`, `view.tsx`, `lifecycle.ts`                                                       |
-| Understand setup detection or installation         | `extension/src/setup/detection.ts`, `developer-tools.ts`, `latest-release.ts`, `installation.ts`                   |
-| Understand the pre-command CLI check               | `extension/src/setup/guard.ts`, `navigation.ts`                                                                    |
-| Understand Homebrew termination and locking        | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                             |
-| Change state labels or symbols                     | `extension/src/features/presentation.ts`                                                                           |
-| Change control toasts or error actions             | `extension/src/feedback/`                                                                                          |
+| Task                                                          | Start here                                                                                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Follow a set command                                          | `extension/src/set-*.ts` → `controls/delegate-listening-mode.ts` → Cycle entrypoint → `controls/listening-mode.ts` |
+| Change cycling or Conversation Awareness logic                | `extension/src/controls/`                                                                                          |
+| Understand a background launch payload                        | `extension/src/commands/launch-context.ts`                                                                         |
+| Follow combined status reads and subtitle dispatch            | `extension/src/status/refresh.ts`                                                                                  |
+| Understand subtitle ordering across commands                  | `extension/src/subtitles/coordination.ts`                                                                          |
+| Inspect CLI arguments and confirmed-state handling            | `extension/src/cli/client.ts`                                                                                      |
+| Inspect CLI version comparison                                | `extension/src/cli/version.ts`                                                                                     |
+| Inspect executable discovery and search paths                 | `extension/src/cli/discovery.ts`, `extension/src/cli/preferences.ts`                                               |
+| Inspect JSON validation or error classification               | `extension/src/cli/protocol.ts`, `extension/src/cli/errors.ts`, `extension/src/cli/transport.ts`                   |
+| Change CLI setup screens or actions                           | `extension/src/setup/screens.ts`, `view.tsx`, `lifecycle.ts`                                                       |
+| Understand setup detection or installation                    | `extension/src/setup/detection.ts`, `developer-tools.ts`, `latest-release.ts`, `installation.ts`                   |
+| Understand the pre-command CLI check                          | `extension/src/setup/guard.ts`, `navigation.ts`                                                                    |
+| Understand Homebrew termination and locking                   | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                             |
+| Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/format.ts`, `read.ts`, `write.ts`                                                   |
+| Change state labels or symbols                                | `extension/src/features/presentation.ts`                                                                           |
+| Change control toasts or error actions                        | `extension/src/feedback/`                                                                                          |
 
 ## Module map
 
@@ -44,7 +45,7 @@ flowchart TD
   Status -. Dispatch feature subtitles .-> Entry
   Client --> Transport[cli/transport]
   Transport --> Discovery[cli/discovery]
-  Transport --> Protocol[cli/protocol and errors]
+  Transport --> Protocol[cli/protocol, errors and types]
   Setup --> Discovery
   Setup --> Brew[homebrew: commands, lock, process lifetime]
   Controls --> Feedback[feedback: toast lifecycle and error actions]
@@ -54,6 +55,12 @@ flowchart TD
   Status --> Domain
   Subtitles --> Domain
   Client --> Domain
+  Controls --> ConfirmedState[confirmed-state: format, read, write]
+  Status --> ConfirmedState
+  Subtitles --> ConfirmedState
+  ConfirmedState --> Protocol
+  ConfirmedState --> Files[files: atomic writes]
+  Subtitles --> Files
 ```
 
 Raycast metadata updates apply in the executing command's context. Set commands therefore delegate to Cycle Listening Mode, and the status command dispatches confirmed values back to the feature commands. Preserve these launches when reorganizing files.
@@ -67,9 +74,11 @@ ESLint enforces these boundaries for production code. Keep `extension/eslint.con
 - `features/` holds the tokens and labels for the features of the connected device (listening mode and Conversation Awareness). It has no Raycast or Node dependencies.
 - `cli/` owns the external CLI contract and execution. It never imports setup, controls, status, subtitles, or feedback.
 - `subtitles/` reads state through the CLI client and publishes metadata. It never imports controls or status.
+- `confirmed-state/` owns the last confirmed state that the Pods Status widget shows. It depends only on `features/`, `files/`, and on `cli/errors.ts`, `cli/protocol.ts`, and `cli/types.ts`, which never run the CLI. Only code that reads under the operation lock imports `write.ts`; the widget imports only `format.ts` (the types and the file name) and `read.ts`.
 - `controls/` and `status/` coordinate their own workflows and talk to each other only through Raycast launches.
 - `setup/` owns CLI detection, install, update, and recovery. `homebrew/` owns command execution, OS locks, and supervisor cleanup.
 - `feedback/` owns shared Raycast feedback primitives and has no feature dependencies.
+- `files/` owns atomic file writes for the support files that `subtitles/` and `confirmed-state/` keep. It has no project dependencies.
 - Production modules never import tests or test helpers. Unit tests live in `tests/`, in the same subfolders as their modules; composed workflows, real-process tests, and macOS lock tests live in `tests/integration/`.
 
 Use direct imports. Avoid barrel files and generic workflow abstractions that hide command-specific behavior.
@@ -95,6 +104,7 @@ These describe existing behavior. Changing any of them needs its own behavior re
 
 - Control operations, feature refreshes, and status snapshots take one operation lock, so only one CLI transaction runs at a time. Metadata writes compare durable revisions under the metadata lock.
 - Preserve lock filenames, revision JSON keys, lock acquisition order, and atomic revision writes. A delayed publication must not overwrite a newer operation.
+- Every status refresh and fallback feature-subtitle refresh writes each read's confirmed state or outcome for the Pods Status widget, and every control command that ends with a confirmed state writes that state. Each write happens under the operation lock, before the lock is released. Background launches that dispatch subtitles never write.
 - A control command requests a status refresh after releasing its operation lock, including after a failed CLI action. A lock acquisition failure does not run the CLI.
 - The combined subtitle keeps its last confirmed value on transient or malformed total reads. Not connected, unavailable features, and partial reads keep their separate outcomes. Feature subtitles can reset independently.
 

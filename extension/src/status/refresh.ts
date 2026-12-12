@@ -2,6 +2,7 @@ import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import * as PodsControlCli from "../cli/client";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { CYCLE_LISTENING_MODE_COMMAND_NAME, TOGGLE_CONVERSATION_AWARENESS_COMMAND_NAME } from "../commands/names";
+import { recordSettledConfirmedStateReports, type SettledConfirmedStateReport } from "../confirmed-state/write";
 import { formatStatusSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleSnapshotOperation } from "../subtitles/coordination";
 import { finishToast } from "./feedback";
@@ -110,13 +111,25 @@ function rejectedStatusReadResult(reason: unknown): {
   };
 }
 
+function extractSettledState<State>(settledReport: SettledConfirmedStateReport<State>): PromiseSettledResult<State> {
+  return settledReport.status === "fulfilled"
+    ? { status: "fulfilled", value: settledReport.value.state }
+    : settledReport;
+}
+
 export async function refreshStatus(): Promise<StatusRefreshResult> {
   try {
     return await withSubtitleSnapshotOperation(async (revision) => {
-      const [listeningMode, conversationAwareness] = await Promise.allSettled([
+      const [settledListeningModeReport, settledConversationAwarenessReport] = await Promise.allSettled([
         PodsControlCli.getListeningMode(),
         PodsControlCli.getConversationAwareness(),
       ]);
+      recordSettledConfirmedStateReports({
+        listeningMode: settledListeningModeReport,
+        conversationAwareness: settledConversationAwarenessReport,
+      });
+      const listeningMode = extractSettledState(settledListeningModeReport);
+      const conversationAwareness = extractSettledState(settledConversationAwarenessReport);
       const result = { listeningMode, conversationAwareness };
 
       await publishStatusSubtitle(result, revision);
