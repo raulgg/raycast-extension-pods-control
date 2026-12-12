@@ -7,6 +7,7 @@ import {
   readConfirmedStateStore,
   type ConfirmedStateStore,
 } from "../../confirmed-state/read";
+import { COMMAND_ACTION_LAUNCHES, launchCommandFromAction, openBluetoothSettings } from "./action-launches";
 import {
   mapConfirmedStateToCard,
   type Card,
@@ -15,12 +16,7 @@ import {
   type FeatureRowId,
   type RowEmphasis,
 } from "./card";
-import {
-  COMMAND_ACTION_LAUNCHES,
-  launchCommandFromAction,
-  openBluetoothSettings,
-  requestStatusRefreshForWidgetRefresh,
-} from "./launches";
+import { requestStatusRefreshForWidgetRefresh } from "./status-refresh-request";
 
 const CARD_ACTION_TITLES: Record<CardAction, string> = {
   "cycle-listening-mode": COMMAND_ACTION_LAUNCHES["cycle-listening-mode"].commandTitle,
@@ -120,8 +116,8 @@ function useStatusRefreshRequest(): boolean {
   useEffect(() => {
     // Not awaited: launchCommand settles only when Refresh Pods Status finishes, and the card has already
     // rendered the store. Only a turned-off result changes the card.
-    void requestStatusRefreshForWidgetRefresh(readConfirmedStateStore(), Date.now()).then((result) => {
-      if (result === "refresh-pods-status-turned-off") setIsRefreshPodsStatusTurnedOff(true);
+    void requestStatusRefreshForWidgetRefresh(readConfirmedStateStore(), Date.now()).then((requestOutcome) => {
+      if (requestOutcome === "refresh-pods-status-turned-off") setIsRefreshPodsStatusTurnedOff(true);
     });
   }, []);
   return isRefreshPodsStatusTurnedOff;

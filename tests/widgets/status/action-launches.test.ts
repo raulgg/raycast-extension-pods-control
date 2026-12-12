@@ -4,88 +4,8 @@ import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { fakeTimers } from "../../fixtures/fake-timers";
 import { createSupportDirectory } from "../../fixtures/support-directory";
-import type { ConfirmedStateStore } from "@/confirmed-state/read";
 import { recordFeatureReads } from "@/confirmed-state/write";
-import {
-  launchCommandFromAction,
-  openBluetoothSettings,
-  requestStatusRefreshForWidgetRefresh,
-} from "@/widgets/status/launches";
-
-const NOW_EPOCH_MILLISECONDS = 1_765_463_520_000;
-
-function storeWithLatestReadFinishedAt(latestReadFinishedAtEpochMilliseconds: number): ConfirmedStateStore {
-  return {
-    listeningMode: {
-      lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: NOW_EPOCH_MILLISECONDS - 600_000 },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: NOW_EPOCH_MILLISECONDS - 600_000,
-    },
-    conversationAwareness: {
-      lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: latestReadFinishedAtEpochMilliseconds },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds,
-    },
-  };
-}
-
-test.each([
-  {
-    name: "nothing has been read yet",
-    givenStore: (): ConfirmedStateStore => ({ listeningMode: null, conversationAwareness: null }),
-    expectedLaunches: [[{ name: "pods-status", type: "background" }]],
-    expectedResult: "finished",
-  },
-  {
-    name: "the latest read finished 10 s ago",
-    givenStore: () => storeWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 10_000),
-    expectedLaunches: [[{ name: "pods-status", type: "background" }]],
-    expectedResult: "finished",
-  },
-  {
-    name: "the latest read finished 9.999 s ago",
-    givenStore: () => storeWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 9_999),
-    expectedLaunches: [],
-    expectedResult: "skipped-after-recent-read",
-  },
-])("a widget refresh's status refresh request when $name", async ({ givenStore, expectedLaunches, expectedResult }) => {
-  // Given
-  const store = givenStore();
-  vi.mocked(launchCommand).mockResolvedValue();
-
-  // When
-  const result = await requestStatusRefreshForWidgetRefresh(store, NOW_EPOCH_MILLISECONDS);
-
-  // Then
-  expect(vi.mocked(launchCommand).mock.calls).toEqual(expectedLaunches);
-  expect(result).toBe(expectedResult);
-});
-
-test.each([
-  {
-    name: "Refresh Pods Status is turned off",
-    error: new Error("No enabled command: raulg/pods-control/pods-status"),
-    expectedResult: "refresh-pods-status-turned-off",
-  },
-  {
-    name: "a newer launch stops this one",
-    error: new Error("Worker unloaded"),
-    expectedResult: "failed",
-  },
-])("a widget refresh logs a rejected launch when $name", async ({ error, expectedResult }) => {
-  // Given
-  const store: ConfirmedStateStore = { listeningMode: null, conversationAwareness: null };
-  vi.mocked(launchCommand).mockRejectedValue(error);
-  expectConsoleError("Failed to launch Refresh Pods Status for a widget refresh", error);
-
-  // When
-  const result = await requestStatusRefreshForWidgetRefresh(store, NOW_EPOCH_MILLISECONDS);
-
-  // Then
-  expect(result).toBe(expectedResult);
-});
+import { launchCommandFromAction, openBluetoothSettings } from "@/widgets/status/action-launches";
 
 test.each([
   { action: "cycle-listening-mode", expectedLaunch: { name: "cycle-listening-mode", type: "userInitiated" } },

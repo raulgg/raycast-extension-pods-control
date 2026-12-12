@@ -4,7 +4,8 @@ import {
   type FeatureRecord,
 } from "../../confirmed-state/read";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../../features/presentation";
-import { hasLatestReadFinishedRecently, type CommandAction } from "./launches";
+import { type CommandAction } from "./action-launches";
+import { hasLatestReadFinishedRecently } from "./store-queries";
 import type { ConversationAwarenessState, ListeningModes } from "../../features/types";
 
 export type CardAction = CommandAction | "open-extension-settings" | "open-bluetooth-settings";
