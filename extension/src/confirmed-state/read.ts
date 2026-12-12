@@ -16,11 +16,3 @@ export function readConfirmedStateStore(): ConfirmedStateStore {
     return createUnreadStore();
   }
 }
-
-/** When the newer of the two features' latest reads finished, or null when nothing has been read yet. */
-export function getLatestReadFinishedAtEpochMilliseconds(store: ConfirmedStateStore): number | null {
-  const readTimes = [store.listeningMode, store.conversationAwareness].flatMap((record) =>
-    record ? [record.latestReadFinishedAtEpochMilliseconds] : [],
-  );
-  return readTimes.length > 0 ? Math.max(...readTimes) : null;
-}
