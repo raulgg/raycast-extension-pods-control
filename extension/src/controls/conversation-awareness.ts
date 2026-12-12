@@ -1,6 +1,6 @@
 import * as PodsControlCli from "../cli/client";
 import { CliError } from "../cli/errors";
-import { deviceNameFromPayload } from "../cli/types";
+import { deviceNameFromPayload } from "../cli/protocol";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { recordFeatureReads } from "../confirmed-state/write";
 import { conversationAwarenessHud } from "../features/presentation";

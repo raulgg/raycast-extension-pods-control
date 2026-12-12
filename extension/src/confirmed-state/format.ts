@@ -1,5 +1,6 @@
 import { join } from "path";
 import { environment } from "@raycast/api";
+import { isRecord } from "../cli/protocol";
 import type { ConversationAwarenessState, ListeningModes } from "../features/types";
 
 // Not Raycast's Cache: a Cache object reads its key index only once, another worker's Cache can
@@ -46,10 +47,6 @@ export function confirmedStateFilePath(): string {
   return join(environment.supportPath, CONFIRMED_STATE_FILE_NAME);
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isEpochMilliseconds(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -57,7 +54,7 @@ function isEpochMilliseconds(value: unknown): value is number {
 function isLastConfirmedState(value: unknown, states: readonly string[]): boolean {
   return (
     value === null ||
-    (isObject(value) &&
+    (isRecord(value) &&
       typeof value.state === "string" &&
       states.includes(value.state) &&
       isEpochMilliseconds(value.confirmedAtEpochMilliseconds))
@@ -67,7 +64,7 @@ function isLastConfirmedState(value: unknown, states: readonly string[]): boolea
 function isFeatureRecord(value: unknown, states: readonly string[]): boolean {
   if (value === null) return true;
   return (
-    isObject(value) &&
+    isRecord(value) &&
     isLastConfirmedState(value.lastConfirmed, states) &&
     (value.latestReadOutcome === null ||
       (typeof value.latestReadOutcome === "string" && READ_OUTCOMES.includes(value.latestReadOutcome))) &&
@@ -80,7 +77,7 @@ function isFeatureRecord(value: unknown, states: readonly string[]): boolean {
 export function parseConfirmedStateStore(contents: string): ConfirmedStateStore | null {
   const parsed: unknown = JSON.parse(contents);
   if (
-    !isObject(parsed) ||
+    !isRecord(parsed) ||
     parsed.formatVersion !== CONFIRMED_STATE_FORMAT_VERSION ||
     !isFeatureRecord(parsed.listeningMode, LISTENING_MODES) ||
     !isFeatureRecord(parsed.conversationAwareness, CONVERSATION_AWARENESS_STATES)

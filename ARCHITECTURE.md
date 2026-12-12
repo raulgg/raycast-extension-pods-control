@@ -58,7 +58,7 @@ flowchart TD
   Controls --> ConfirmedState[confirmed-state: format, read, write]
   Status --> ConfirmedState
   Subtitles --> ConfirmedState
-  ConfirmedState --> CliContract[cli/types and errors]
+  ConfirmedState --> CliContract[cli/types, protocol and errors]
 ```
 
 Raycast metadata updates apply in the executing command's context. Set commands therefore delegate to Cycle Listening Mode, and the status command dispatches confirmed values back to the feature commands. Preserve these launches when reorganizing files.
@@ -72,7 +72,7 @@ ESLint enforces these boundaries for production code. Keep `extension/eslint.con
 - `features/` holds the tokens and labels for the features of the connected device (listening mode and Conversation Awareness). It has no Raycast or Node dependencies.
 - `cli/` owns the external CLI contract and execution. It never imports setup, controls, status, subtitles, or feedback.
 - `subtitles/` reads state through the CLI client and publishes metadata. It never imports controls or status.
-- `confirmed-state/` owns the last confirmed state that the Pods Status widget shows. It depends only on `features/` and on `cli/errors.ts` and `cli/types.ts`. Only code that reads under the operation lock imports `write.ts`; the widget imports only `format.ts` (the types and the file name) and `read.ts`.
+- `confirmed-state/` owns the last confirmed state that the Pods Status widget shows. It depends only on `features/` and on `cli/errors.ts`, `cli/protocol.ts`, and `cli/types.ts`, which never run the CLI. Only code that reads under the operation lock imports `write.ts`; the widget imports only `format.ts` (the types and the file name) and `read.ts`.
 - `controls/` and `status/` coordinate their own workflows and talk to each other only through Raycast launches.
 - `setup/` owns CLI detection, install, update, and recovery. `homebrew/` owns command execution, OS locks, and supervisor cleanup.
 - `feedback/` owns shared Raycast feedback primitives and has no feature dependencies.

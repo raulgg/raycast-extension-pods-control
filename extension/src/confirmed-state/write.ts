@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { environment } from "@raycast/api";
 import { CliError } from "../cli/errors";
-import { deviceNameFromPayload } from "../cli/types";
+import { deviceNameFromPayload } from "../cli/protocol";
 import {
   CONFIRMED_STATE_FORMAT_VERSION,
   confirmedStateFilePath,

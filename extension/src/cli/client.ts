@@ -1,7 +1,8 @@
 import { CliError } from "./errors";
+import { deviceNameFromPayload } from "./protocol";
 import { runCli } from "./transport";
-import { deviceNameFromPayload, type CliListeningMode, type CliPayload } from "./types";
 import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
+import type { CliListeningMode, CliPayload } from "./types";
 
 const CLI_MODE_TOKENS: Record<ListeningModes, CliListeningMode> = {
   off: "off",

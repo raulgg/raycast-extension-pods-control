@@ -2,7 +2,7 @@ import type { CliPayload } from "./types";
 
 type CliResource = "listeningMode" | "conversationAwareness";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -16,6 +16,11 @@ function isNullableString(value: unknown): value is string | null {
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+export function deviceNameFromPayload(payload: CliPayload | null): string | null {
+  const device = payload?.device;
+  return typeof device === "string" && device.length > 0 ? device : null;
 }
 
 function resourceForArgs(args: readonly string[]): CliResource | undefined {

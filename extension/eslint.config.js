@@ -19,7 +19,8 @@ const dependencies = {
 };
 const folders = Object.keys(dependencies);
 
-const CONFIRMED_STATE_CLI_MESSAGE = "confirmed-state may import only cli/errors.ts and cli/types.ts from cli.";
+const CONFIRMED_STATE_CLI_MESSAGE =
+  "confirmed-state may import only cli/errors.ts, cli/protocol.ts, and cli/types.ts from cli.";
 const CHILD_PROCESS_MESSAGE = "This folder must never run the CLI or other child processes.";
 
 // Limits on top of the folder dependencies, as relative-import zones and matching @/ alias rules.
@@ -29,12 +30,14 @@ const fileRestrictions = {
       {
         target: "./src/confirmed-state",
         from: "./src/cli",
-        except: ["./errors.ts", "./types.ts"],
+        except: ["./errors.ts", "./protocol.ts", "./types.ts"],
         message: CONFIRMED_STATE_CLI_MESSAGE,
       },
     ],
     paths: ["child_process", "node:child_process"].map((name) => ({ name, message: CHILD_PROCESS_MESSAGE })),
-    patterns: [{ group: ["@/cli/*", "!@/cli/errors", "!@/cli/types"], message: CONFIRMED_STATE_CLI_MESSAGE }],
+    patterns: [
+      { group: ["@/cli/*", "!@/cli/errors", "!@/cli/protocol", "!@/cli/types"], message: CONFIRMED_STATE_CLI_MESSAGE },
+    ],
   },
 };
 
