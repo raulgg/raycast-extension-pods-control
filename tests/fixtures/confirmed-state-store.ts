@@ -1,5 +1,5 @@
 import { calculateEpochMillisecondsSecondsAgo } from "./fixed-clock";
-import type { ConfirmedStateStore, FeatureRecord, ReadOutcome } from "@/confirmed-state/read";
+import type { ConfirmedStateStore, FeatureRecord, ReadOutcome } from "@/confirmed-state/format";
 import type { ConversationAwarenessState, ListeningModes } from "@/features/types";
 
 export function createConfirmedRecord<State>(

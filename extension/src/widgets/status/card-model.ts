@@ -1,4 +1,4 @@
-import type { ConfirmedStateStore } from "../../confirmed-state/read";
+import type { ConfirmedStateStore } from "../../confirmed-state/format";
 
 export type CommandAction =
   "cycle-listening-mode" | "toggle-conversation-awareness" | "refresh-pods-status" | "manage-cli";

@@ -1,9 +1,6 @@
-import {
-  getLatestReadFinishedAtEpochMilliseconds,
-  type ConfirmedStateStore,
-  type FeatureRecord,
-} from "../../confirmed-state/read";
 import { createDeviceRow, DEVICE_ICON_TOOLTIP } from "./device-row";
+import { getLatestReadFinishedAtEpochMilliseconds } from "./recent-read";
+import type { ConfirmedStateStore, FeatureRecord } from "../../confirmed-state/format";
 import type { CardAction, CardSourceFacts, EmptyCard, EmptyCardRow } from "./card-model";
 
 type ConnectionOutcome = "not-connected" | "multiple-devices-connected";

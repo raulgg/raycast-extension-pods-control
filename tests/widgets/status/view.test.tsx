@@ -9,7 +9,7 @@ import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { createSupportDirectory } from "../../fixtures/support-directory";
-import type { ConfirmedStateStore } from "@/confirmed-state/read";
+import type { ConfirmedStateStore } from "@/confirmed-state/format";
 import type * as RaycastApi from "@raycast/api";
 import type * as Fs from "fs";
 import { isCliInstalled } from "@/cli/discovery";

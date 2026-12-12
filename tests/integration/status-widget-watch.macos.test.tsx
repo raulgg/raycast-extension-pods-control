@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { createSupportDirectory } from "../fixtures/support-directory";
 import { isCliInstalled } from "@/cli/discovery";
-import { recordFeatureReads } from "@/confirmed-state/write";
+import { recordSettledConfirmedStateReports } from "@/confirmed-state/write";
 import PodsStatusWidget from "@/widgets/status";
 
 vi.mock("@/cli/discovery", () => ({ isCliInstalled: vi.fn() }));
@@ -53,7 +53,7 @@ test.skipIf(process.platform !== "darwin")(
   async () => {
     // Given
     using support = createSupportDirectory();
-    recordFeatureReads({
+    recordSettledConfirmedStateReports({
       listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
       conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "AirPods Pro" } },
     });
@@ -68,7 +68,7 @@ test.skipIf(process.platform !== "darwin")(
     expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 
     // When
-    recordFeatureReads({
+    recordSettledConfirmedStateReports({
       listeningMode: { status: "fulfilled", value: { state: "noise-cancellation", deviceName: "AirPods Pro" } },
     });
 

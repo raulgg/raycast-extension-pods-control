@@ -4,7 +4,7 @@ import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { fakeTimers } from "../../fixtures/fake-timers";
 import { createSupportDirectory } from "../../fixtures/support-directory";
-import { recordFeatureReads } from "@/confirmed-state/write";
+import { recordSettledConfirmedStateReports } from "@/confirmed-state/write";
 import { launchCommandFromAction } from "@/widgets/status/action-launches";
 
 test.each([
@@ -30,7 +30,9 @@ test.each([
 test("the Refresh Pods Status action launches even when the latest read finished moments ago", async () => {
   // Given
   using support = createSupportDirectory();
-  recordFeatureReads({ listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: null } } });
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: null } },
+  });
   vi.mocked(launchCommand).mockResolvedValue();
 
   // When

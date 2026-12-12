@@ -1,4 +1,4 @@
-import type { ConfirmedStateStore } from "../../confirmed-state/read";
+import type { ConfirmedStateStore } from "../../confirmed-state/format";
 import type { CardAction, DeviceRow } from "./card-model";
 
 const UNKNOWN_DEVICE_TEXT = "Unknown device";

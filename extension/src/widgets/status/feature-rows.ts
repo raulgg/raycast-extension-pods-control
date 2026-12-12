@@ -1,5 +1,5 @@
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../../features/presentation";
-import type { ConfirmedStateStore, FeatureRecord } from "../../confirmed-state/read";
+import type { ConfirmedStateStore, FeatureRecord } from "../../confirmed-state/format";
 import type { ConversationAwarenessState, ListeningModes } from "../../features/types";
 import type { CardAction, FeatureRow, FeatureRowId } from "./card-model";
 

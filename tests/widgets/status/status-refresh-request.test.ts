@@ -2,7 +2,7 @@ import { launchCommand } from "@raycast/api";
 import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../../console";
 import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
-import type { ConfirmedStateStore } from "@/confirmed-state/read";
+import type { ConfirmedStateStore } from "@/confirmed-state/format";
 import { requestStatusRefreshForWidgetRefresh } from "@/widgets/status/status-refresh-request";
 
 function createStoreWithLatestReadFinishedAt(latestReadFinishedAtEpochMilliseconds: number): ConfirmedStateStore {

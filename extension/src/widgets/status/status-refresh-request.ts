@@ -2,7 +2,7 @@ import { launchCommand, LaunchType } from "@raycast/api";
 import { PODS_STATUS_COMMAND_NAME } from "../../commands/names";
 import { isCommandTurnedOffError } from "./command-turned-off-error";
 import { hasLatestReadFinishedRecently } from "./recent-read";
-import type { ConfirmedStateStore } from "../../confirmed-state/read";
+import type { ConfirmedStateStore } from "../../confirmed-state/format";
 
 export type StatusRefreshRequestOutcome =
   "skipped-after-recent-read" | "finished" | "refresh-pods-status-turned-off" | "failed";

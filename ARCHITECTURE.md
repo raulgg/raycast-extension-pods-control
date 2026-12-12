@@ -23,9 +23,9 @@ Pods Control has eight Raycast command entry points in `extension/src/` and one 
 | Understand Homebrew termination and locking                   | `extension/src/homebrew/commands.ts`, `lock.ts`, `process-lifetime.ts`                                                                                            |
 | Change what the Pods Status widget's card shows               | `extension/src/widgets/status/card.ts`, `card-model.ts`, `empty-cards.ts`, `feature-rows.ts`, `rows-card.ts`, `device-row.ts`, `recent-read.ts`                   |
 | Follow a Pods Status widget launch or action                  | `extension/src/widgets/status/status-refresh-request.ts`, `use-status-refresh-request.ts`, `card-actions.ts`, `action-launches.ts`, `command-turned-off-error.ts` |
+| Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/format.ts`, `read.ts`, `write.ts`                                                                                                  |
 | Change state labels or symbols                                | `extension/src/features/presentation.ts`                                                                                                                          |
 | Change control toasts or error actions                        | `extension/src/feedback/`                                                                                                                                         |
-| Inspect the last confirmed state the Pods Status widget reads | `extension/src/confirmed-state/format.ts`, `read.ts`, `write.ts`                                                   |
 
 ## Module map
 

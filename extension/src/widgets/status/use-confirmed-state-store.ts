@@ -1,11 +1,8 @@
 import { mkdirSync, watch } from "fs";
 import { environment } from "@raycast/api";
 import { useEffect, useState } from "react";
-import {
-  CONFIRMED_STATE_FILE_NAME,
-  readConfirmedStateStore,
-  type ConfirmedStateStore,
-} from "../../confirmed-state/read";
+import { CONFIRMED_STATE_FILE_NAME, type ConfirmedStateStore } from "../../confirmed-state/format";
+import { readConfirmedStateStore } from "../../confirmed-state/read";
 
 /** The last confirmed state, read on the first render and again whenever a write replaces the store file. */
 export function useConfirmedStateStore(): ConfirmedStateStore {
