@@ -45,7 +45,7 @@ flowchart TD
   Status -. Dispatch feature subtitles .-> Entry
   Client --> Transport[cli/transport]
   Transport --> Discovery[cli/discovery]
-  Transport --> Protocol[cli/protocol and errors]
+  Transport --> Protocol[cli/protocol, errors and types]
   Setup --> Discovery
   Setup --> Brew[homebrew: commands, lock, process lifetime]
   Controls --> Feedback[feedback: toast lifecycle and error actions]
@@ -58,7 +58,7 @@ flowchart TD
   Controls --> ConfirmedState[confirmed-state: format, read, write]
   Status --> ConfirmedState
   Subtitles --> ConfirmedState
-  ConfirmedState --> CliContract[cli/types, protocol and errors]
+  ConfirmedState --> Protocol
   ConfirmedState --> Files[files: atomic writes]
   Subtitles --> Files
 ```

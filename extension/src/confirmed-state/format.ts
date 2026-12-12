@@ -1,6 +1,5 @@
 import { join } from "path";
 import { environment } from "@raycast/api";
-import { isRecord } from "../cli/protocol";
 import {
   isConversationAwarenessState,
   isListeningMode,
@@ -47,6 +46,10 @@ export interface ConfirmedStateStore {
 
 export function confirmedStateFilePath(): string {
   return join(environment.supportPath, CONFIRMED_STATE_FILE_NAME);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isReadOutcome(value: unknown): value is ReadOutcome {
