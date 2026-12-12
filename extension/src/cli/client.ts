@@ -1,6 +1,6 @@
 import {
   isConversationAwarenessState,
-  type ConfirmedRead,
+  type ConfirmedStateReport,
   type ConversationAwarenessState,
   type ListeningModes,
 } from "../features/types";
@@ -37,7 +37,7 @@ export function confirmedConversationAwareness(payload: CliPayload | null): Conv
   return isConversationAwarenessState(state) ? state : null;
 }
 
-function requireListeningMode(payload: CliPayload): ConfirmedRead<ListeningModes> {
+function requireListeningMode(payload: CliPayload): ConfirmedStateReport<ListeningModes> {
   const mode = confirmedListeningMode(payload);
   if (!mode) {
     throw new CliError("invalid-response", payload, "The pods-control CLI returned an invalid listening mode.");
@@ -45,7 +45,7 @@ function requireListeningMode(payload: CliPayload): ConfirmedRead<ListeningModes
   return { state: mode, deviceName: deviceNameFromPayload(payload) };
 }
 
-function requireConversationAwareness(payload: CliPayload): ConfirmedRead<ConversationAwarenessState> {
+function requireConversationAwareness(payload: CliPayload): ConfirmedStateReport<ConversationAwarenessState> {
   const state = confirmedConversationAwareness(payload);
   if (!state) {
     throw new CliError(
@@ -57,18 +57,18 @@ function requireConversationAwareness(payload: CliPayload): ConfirmedRead<Conver
   return { state, deviceName: deviceNameFromPayload(payload) };
 }
 
-export async function getListeningMode(): Promise<ConfirmedRead<ListeningModes>> {
+export async function getListeningMode(): Promise<ConfirmedStateReport<ListeningModes>> {
   return requireListeningMode(await runCli(["listening-mode", "get"]));
 }
 
-export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedRead<ListeningModes>> {
+export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedStateReport<ListeningModes>> {
   try {
     const payload = await runCli(["listening-mode", "set", CLI_MODE_TOKENS[mode]]);
-    const confirmedRead = requireListeningMode(payload);
-    if (confirmedRead.state !== mode) {
+    const confirmedReport = requireListeningMode(payload);
+    if (confirmedReport.state !== mode) {
       throw new CliError("no-op", payload);
     }
-    return confirmedRead;
+    return confirmedReport;
   } catch (error) {
     if (error instanceof CliError && error.code === "no-op" && confirmedListeningMode(error.payload) === mode) {
       return { state: mode, deviceName: deviceNameFromPayload(error.payload) };
@@ -77,14 +77,14 @@ export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedR
   }
 }
 
-export async function cycleListeningMode(modes?: ListeningModes[]): Promise<ConfirmedRead<ListeningModes>> {
+export async function cycleListeningMode(modes?: ListeningModes[]): Promise<ConfirmedStateReport<ListeningModes>> {
   const args = modes
     ? ["listening-mode", "cycle", "--modes", modes.map((mode) => CLI_MODE_TOKENS[mode]).join(",")]
     : ["listening-mode", "cycle"];
   return requireListeningMode(await runCli(args));
 }
 
-export async function getConversationAwareness(): Promise<ConfirmedRead<ConversationAwarenessState>> {
+export async function getConversationAwareness(): Promise<ConfirmedStateReport<ConversationAwarenessState>> {
   const payload = await runCli(["conversation-awareness", "get"]);
   if (payload.conversationAwareness === null) {
     throw new CliError("unsupported", payload);
@@ -94,14 +94,14 @@ export async function getConversationAwareness(): Promise<ConfirmedRead<Conversa
 
 export async function setConversationAwareness(
   state: ConversationAwarenessState,
-): Promise<ConfirmedRead<ConversationAwarenessState>> {
+): Promise<ConfirmedStateReport<ConversationAwarenessState>> {
   try {
     const payload = await runCli(["conversation-awareness", "set", state]);
-    const confirmedRead = requireConversationAwareness(payload);
-    if (confirmedRead.state !== state) {
+    const confirmedReport = requireConversationAwareness(payload);
+    if (confirmedReport.state !== state) {
       throw new CliError("no-op", payload);
     }
-    return confirmedRead;
+    return confirmedReport;
   } catch (error) {
     if (
       error instanceof CliError &&

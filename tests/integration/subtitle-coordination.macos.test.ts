@@ -6,7 +6,7 @@ import { expect, vi, test } from "vitest";
 import { expectConsoleError } from "../console";
 import { deferred } from "../fixtures/deferred";
 import { createSupportDirectory } from "../fixtures/support-directory";
-import type { ConfirmedRead, ListeningModes } from "@/features/types";
+import type { ConfirmedStateReport, ListeningModes } from "@/features/types";
 import * as PodsControlCli from "@/cli/client";
 import { type ListeningModeSubtitleRefreshContext } from "@/commands/launch-context";
 import { readConfirmedStateStore } from "@/confirmed-state/read";
@@ -114,7 +114,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const listeningRead = deferred<ConfirmedRead<ListeningModes>>();
+    const listeningRead = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.getListeningMode).mockReturnValue(listeningRead.promise);
     // When
     const refreshPromise = refreshStatus();
@@ -147,7 +147,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const firstRead = deferred<ConfirmedRead<ListeningModes>>();
+    const firstRead = deferred<ConfirmedStateReport<ListeningModes>>();
     let readCount = 0;
     vi.mocked(PodsControlCli.getListeningMode).mockImplementation(() => {
       if (readCount++ === 0) {
@@ -188,7 +188,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const setResult = deferred<ConfirmedRead<ListeningModes>>();
+    const setResult = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.setListeningMode).mockReturnValue(setResult.promise);
     // When
     const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
@@ -359,7 +359,7 @@ test.skipIf(process.platform !== "darwin")(
     // Given
     using supportDirectory = createSupportDirectory();
     stubDevice();
-    const setResult = deferred<ConfirmedRead<ListeningModes>>();
+    const setResult = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.setListeningMode).mockReturnValue(setResult.promise);
     // When
     const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });

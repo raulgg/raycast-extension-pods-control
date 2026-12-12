@@ -11,15 +11,14 @@ import {
   type ReadOutcome,
 } from "./format";
 import { readConfirmedStateStore } from "./read";
-import type { ConfirmedRead, ConversationAwarenessState, ListeningModes } from "../features/types";
+import type { ConfirmedStateReport, ConversationAwarenessState, ListeningModes } from "../features/types";
 
-/** A feature's read: its confirmed state, or the error the read threw. */
-export type FeatureRead<State> = PromiseSettledResult<ConfirmedRead<State>>;
+export type SettledConfirmedStateReport<State> = PromiseSettledResult<ConfirmedStateReport<State>>;
 
-/** The reads to record. A feature left out keeps its record. */
-export interface FeatureReads {
-  listeningMode?: FeatureRead<ListeningModes>;
-  conversationAwareness?: FeatureRead<ConversationAwarenessState>;
+/** A feature left out keeps its record. */
+export interface SettledConfirmedStateReports {
+  listeningMode?: SettledConfirmedStateReport<ListeningModes>;
+  conversationAwareness?: SettledConfirmedStateReport<ConversationAwarenessState>;
 }
 
 function classifyReadError(error: unknown): ReadOutcome {
@@ -42,23 +41,26 @@ function deviceNameFromReadError(error: unknown): string | null {
   return error instanceof CliError ? deviceNameFromPayload(error.payload) : null;
 }
 
-function updateFeatureRecord<State>(
+function createNextFeatureRecord<State>(
   previousRecord: FeatureRecord<State> | null,
-  read: FeatureRead<State>,
+  settledReport: SettledConfirmedStateReport<State>,
   readFinishedAtEpochMilliseconds: number,
 ): FeatureRecord<State> {
-  if (read.status === "fulfilled") {
+  if (settledReport.status === "fulfilled") {
     return {
-      lastConfirmed: { state: read.value.state, confirmedAtEpochMilliseconds: readFinishedAtEpochMilliseconds },
+      lastConfirmed: {
+        state: settledReport.value.state,
+        confirmedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
+      },
       latestReadOutcome: null,
-      deviceName: read.value.deviceName ?? previousRecord?.deviceName ?? null,
+      deviceName: settledReport.value.deviceName ?? previousRecord?.deviceName ?? null,
       latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
     };
   }
   return {
     lastConfirmed: previousRecord?.lastConfirmed ?? null,
-    latestReadOutcome: classifyReadError(read.reason),
-    deviceName: deviceNameFromReadError(read.reason) ?? previousRecord?.deviceName ?? null,
+    latestReadOutcome: classifyReadError(settledReport.reason),
+    deviceName: deviceNameFromReadError(settledReport.reason) ?? previousRecord?.deviceName ?? null,
     latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
   };
 }
@@ -85,20 +87,24 @@ function writeConfirmedStateStoreAtomically(store: ConfirmedStateStore): void {
 }
 
 /**
- * Record each feature's read as the last confirmed state for the Pods Status widget. Call it only
- * under the operation lock, so the last write is always the newest read. A failed write is logged
- * and never fails the caller.
+ * Record each feature's confirmed state report, or the error that kept the CLI from confirming a
+ * state, for the Pods Status widget. Call it only under the operation lock, so the last write is
+ * always the newest. A failed write is logged and never fails the caller.
  */
-export function recordFeatureReads(reads: FeatureReads): void {
+export function recordSettledConfirmedStateReports(settledReports: SettledConfirmedStateReports): void {
   try {
     const readFinishedAtEpochMilliseconds = Date.now();
     const store = readConfirmedStateStore();
     writeConfirmedStateStoreAtomically({
-      listeningMode: reads.listeningMode
-        ? updateFeatureRecord(store.listeningMode, reads.listeningMode, readFinishedAtEpochMilliseconds)
+      listeningMode: settledReports.listeningMode
+        ? createNextFeatureRecord(store.listeningMode, settledReports.listeningMode, readFinishedAtEpochMilliseconds)
         : store.listeningMode,
-      conversationAwareness: reads.conversationAwareness
-        ? updateFeatureRecord(store.conversationAwareness, reads.conversationAwareness, readFinishedAtEpochMilliseconds)
+      conversationAwareness: settledReports.conversationAwareness
+        ? createNextFeatureRecord(
+            store.conversationAwareness,
+            settledReports.conversationAwareness,
+            readFinishedAtEpochMilliseconds,
+          )
         : store.conversationAwareness,
     });
   } catch (error) {

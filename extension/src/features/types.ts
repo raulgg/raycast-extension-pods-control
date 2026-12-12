@@ -19,8 +19,8 @@ export interface StatusSnapshot {
   conversationAwareness: ConversationAwarenessState | null;
 }
 
-/** A feature's confirmed state with the name of the device that reported it. */
-export interface ConfirmedRead<State> {
+/** What the CLI reports after a read or a change: the confirmed state and the device that reported it. */
+export interface ConfirmedStateReport<State> {
   state: State;
   deviceName: string | null;
 }
