@@ -8,7 +8,7 @@ import { type SubtitleChannel, withSubtitleOperation } from "../subtitles/coordi
 import type { ConfirmedStateReport } from "../features/types";
 
 /** The confirmed state a failed CLI action still reported, if any. */
-export function confirmedStateReportCarriedBy<State>(
+export function extractConfirmedStateReportFromError<State>(
   error: unknown,
   buildReport: (payload: CliPayload | null) => ConfirmedStateReport<State> | null,
 ): ConfirmedStateReport<State> | null {

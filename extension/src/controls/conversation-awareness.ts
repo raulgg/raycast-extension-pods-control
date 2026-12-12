@@ -5,7 +5,7 @@ import { recordSettledConfirmedStateReports } from "../confirmed-state/write";
 import { conversationAwarenessHud } from "../features/presentation";
 import { ToastManager } from "../feedback/toast-manager";
 import { publishConversationAwarenessSubtitle } from "../subtitles/feature-subtitles";
-import { confirmedStateReportCarriedBy, runWithSubtitleOperation, showCliFailure } from "./control-operation";
+import { extractConfirmedStateReportFromError, runWithSubtitleOperation, showCliFailure } from "./control-operation";
 import type { ConfirmedStateReport, ConversationAwarenessState } from "../features/types";
 
 function recordConversationAwarenessReport(confirmedReport: ConfirmedStateReport<ConversationAwarenessState>): void {
@@ -22,14 +22,17 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
 
   const run = async (revision: SubtitleRevision): Promise<void> => {
     try {
-      const confirmedBeforeToggle = await PodsControlCli.getConversationAwareness();
-      const nextState: ConversationAwarenessState = confirmedBeforeToggle.state === "on" ? "off" : "on";
+      const reportBeforeToggle = await PodsControlCli.getConversationAwareness();
+      const nextState: ConversationAwarenessState = reportBeforeToggle.state === "on" ? "off" : "on";
       const confirmedReport = await PodsControlCli.setConversationAwareness(nextState);
       recordConversationAwarenessReport(confirmedReport);
       await publishConversationAwarenessSubtitle(confirmedReport.state, revision);
       await toast.setToSuccess({ titleOverride: conversationAwarenessHud(confirmedReport.state) });
     } catch (error) {
-      const carriedReport = confirmedStateReportCarriedBy(error, PodsControlCli.buildConversationAwarenessReport);
+      const carriedReport = extractConfirmedStateReportFromError(
+        error,
+        PodsControlCli.extractConversationAwarenessReport,
+      );
       if (carriedReport) recordConversationAwarenessReport(carriedReport);
       await publishConversationAwarenessSubtitle(carriedReport?.state ?? null, revision);
       if (error instanceof CliError && error.code === "unsupported") {

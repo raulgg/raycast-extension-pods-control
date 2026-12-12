@@ -38,13 +38,13 @@ export function confirmedConversationAwareness(payload: CliPayload | null): Conv
 }
 
 /** Null when the payload doesn't carry a valid listening mode. */
-export function buildListeningModeReport(payload: CliPayload | null): ConfirmedStateReport<ListeningModes> | null {
+export function extractListeningModeReport(payload: CliPayload | null): ConfirmedStateReport<ListeningModes> | null {
   const mode = confirmedListeningMode(payload);
   return mode ? { state: mode, deviceName: deviceNameFromPayload(payload) } : null;
 }
 
 /** Null when the payload doesn't carry a valid Conversation Awareness state. */
-export function buildConversationAwarenessReport(
+export function extractConversationAwarenessReport(
   payload: CliPayload | null,
 ): ConfirmedStateReport<ConversationAwarenessState> | null {
   const state = confirmedConversationAwareness(payload);
@@ -52,7 +52,7 @@ export function buildConversationAwarenessReport(
 }
 
 function requireListeningMode(payload: CliPayload): ConfirmedStateReport<ListeningModes> {
-  const report = buildListeningModeReport(payload);
+  const report = extractListeningModeReport(payload);
   if (!report) {
     throw new CliError("invalid-response", payload, "The pods-control CLI returned an invalid listening mode.");
   }
@@ -60,7 +60,7 @@ function requireListeningMode(payload: CliPayload): ConfirmedStateReport<Listeni
 }
 
 function requireConversationAwareness(payload: CliPayload): ConfirmedStateReport<ConversationAwarenessState> {
-  const report = buildConversationAwarenessReport(payload);
+  const report = extractConversationAwarenessReport(payload);
   if (!report) {
     throw new CliError(
       "invalid-response",
@@ -85,7 +85,7 @@ export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedS
     return confirmedReport;
   } catch (error) {
     if (error instanceof CliError && error.code === "no-op") {
-      const noOpReport = buildListeningModeReport(error.payload);
+      const noOpReport = extractListeningModeReport(error.payload);
       if (noOpReport?.state === mode) return noOpReport;
     }
     throw error;
@@ -119,7 +119,7 @@ export async function setConversationAwareness(
     return confirmedReport;
   } catch (error) {
     if (error instanceof CliError && error.code === "no-op") {
-      const noOpReport = buildConversationAwarenessReport(error.payload);
+      const noOpReport = extractConversationAwarenessReport(error.payload);
       if (noOpReport?.state === state) return noOpReport;
     }
     throw error;
