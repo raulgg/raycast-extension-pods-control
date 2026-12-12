@@ -8,15 +8,9 @@ import {
   type ConfirmedStateStore,
 } from "../../confirmed-state/read";
 import { COMMAND_ACTION_LAUNCHES, launchCommandFromAction, openBluetoothSettings } from "./action-launches";
-import {
-  mapConfirmedStateToCard,
-  type Card,
-  type CardAction,
-  type EmptyCardRowId,
-  type FeatureRowId,
-  type RowEmphasis,
-} from "./card";
+import { mapConfirmedStateToCard } from "./card";
 import { requestStatusRefreshForWidgetRefresh } from "./status-refresh-request";
+import type { Card, CardAction, EmptyCardRowId, FeatureRowId, RowEmphasis } from "./card-model";
 
 const CARD_ACTION_TITLES: Record<CardAction, string> = {
   "cycle-listening-mode": COMMAND_ACTION_LAUNCHES["cycle-listening-mode"].commandTitle,

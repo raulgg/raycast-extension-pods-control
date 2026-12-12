@@ -6,12 +6,10 @@ import {
   TOGGLE_CONVERSATION_AWARENESS_COMMAND_NAME,
 } from "../../commands/names";
 import { isCommandTurnedOffError } from "./command-turned-off-error";
+import type { CommandAction } from "./card-model";
 
 const IMMEDIATE_LAUNCH_FAILURE_WAIT_MILLISECONDS = 1_000;
 const BLUETOOTH_SETTINGS_URL = "x-apple.systempreferences:com.apple.BluetoothSettings";
-
-export type CommandAction =
-  "cycle-listening-mode" | "toggle-conversation-awareness" | "refresh-pods-status" | "manage-cli";
 
 interface CommandLaunch {
   commandName: string;
