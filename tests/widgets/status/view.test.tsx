@@ -300,3 +300,57 @@ test("shows the CLI not installed card as rows offering Manage CLI when the CLI 
   expect(view.rowTextColor("cli-not-installed")).toBe("raycast-orange");
   expect(view.cardActions()).toEqual(["Manage CLI"]);
 });
+
+test("shows Couldn't read status when the status refresh request settles and nothing was read", async () => {
+  using support = createSupportDirectory();
+  stubFolderWatch();
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  const launch = deferred<void>();
+  vi.mocked(launchCommand).mockReturnValue(launch.promise);
+  using view = createWidgetView();
+
+  await view.render();
+
+  expect(view.rowIds()).toEqual(["device"]);
+
+  await act(async () => launch.resolve());
+
+  expect(view.rowIds()).toEqual(["device", "couldnt-read-status", "manage-cli"]);
+  expect(view.cardActions()).toEqual(["Refresh Pods Status", "Manage CLI"]);
+});
+
+test("replaces Couldn't read status with a newer status refresh's read after this widget refresh's launch is unloaded", async () => {
+  using support = createSupportDirectory();
+  const folderWatch = stubFolderWatch();
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  const error = new Error("Worker unloaded");
+  vi.mocked(launchCommand).mockRejectedValue(error);
+  expectConsoleError("Failed to launch Refresh Pods Status for a widget refresh", error);
+  using view = createWidgetView();
+
+  await view.render();
+
+  expect(view.rowIds()).toEqual(["device", "couldnt-read-status", "manage-cli"]);
+
+  writeStore(support.path, confirmedStore("transparency", "on"));
+  await folderWatch.emit("confirmed-state.json");
+
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
+});
+
+test("shows a read whose watch event has not arrived when the status refresh request settles", async () => {
+  using support = createSupportDirectory();
+  stubFolderWatch();
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  const launch = deferred<void>();
+  vi.mocked(launchCommand).mockReturnValue(launch.promise);
+  using view = createWidgetView();
+  await view.render();
+  renderWidgetList.mockClear();
+
+  writeStore(support.path, confirmedStore("transparency", "on"));
+  await act(async () => launch.resolve());
+
+  expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
+  expect(renderWidgetList).toHaveBeenCalledTimes(1);
+});

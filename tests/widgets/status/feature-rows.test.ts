@@ -353,6 +353,7 @@ test.each([
     const confirmedStateStore = givenStore();
 
     const card = mapConfirmedStateToCard({
+      isStatusRefreshRequestPending: false,
       store: confirmedStateStore,
       isCliInstalled: true,
       isRefreshPodsStatusTurnedOff,
@@ -393,6 +394,7 @@ test("the clock's tooltip gives the time the value was confirmed", () => {
   );
 
   const card = mapConfirmedStateToCard({
+    isStatusRefreshRequestPending: false,
     store: confirmedStateStore,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,

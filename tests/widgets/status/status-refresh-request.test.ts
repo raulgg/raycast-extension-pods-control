@@ -27,13 +27,13 @@ test.each([
     name: "nothing has been read yet",
     givenStore: (): ConfirmedStateStore => ({ listeningMode: null, conversationAwareness: null }),
     expectedLaunches: [[{ name: "pods-status", type: "background" }]],
-    expectedRequestOutcome: "finished",
+    expectedRequestOutcome: "accepted",
   },
   {
     name: "the latest read finished 10 s ago",
     givenStore: () => createStoreWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 10_000),
     expectedLaunches: [[{ name: "pods-status", type: "background" }]],
-    expectedRequestOutcome: "finished",
+    expectedRequestOutcome: "accepted",
   },
   {
     name: "the latest read finished 9.999 s ago",

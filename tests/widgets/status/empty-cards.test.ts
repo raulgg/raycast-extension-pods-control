@@ -14,6 +14,7 @@ test.each([
     givenStore: () =>
       createConfirmedStateStore(createConfirmedRecord("transparency", 30), createConfirmedRecord("on", 30)),
     isCliInstalled: false,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
       state: "cli-missing",
@@ -28,9 +29,10 @@ test.each([
     name: "Reading status…",
     givenStore: () => createConfirmedStateStore(null, null),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: true,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
-      state: "not-read-yet",
+      state: "reading-status",
       rows: [{ id: "device", emphasis: "secondary", actions: [] }],
       actions: [],
     },
@@ -39,6 +41,7 @@ test.each([
     name: "Refresh Pods Status is turned off",
     givenStore: () => createConfirmedStateStore(null, null),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
       state: "refresh-pods-status-turned-off",
@@ -57,6 +60,7 @@ test.each([
         createUnconfirmedRecord("not-connected", 30),
       ),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
       state: "not-connected",
@@ -75,6 +79,7 @@ test.each([
         createUnconfirmedRecord("not-connected", 30),
       ),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
       state: "not-connected",
@@ -93,6 +98,7 @@ test.each([
         createUnconfirmedRecord("multiple-devices-connected", 30),
       ),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
       state: "multiple-devices-connected",
@@ -111,6 +117,7 @@ test.each([
         createUnconfirmedRecord("multiple-devices-connected", 30),
       ),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
       state: "multiple-devices-connected",
@@ -126,6 +133,7 @@ test.each([
     givenStore: () =>
       createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
     expected: {
       state: "no-value-to-show",
@@ -142,6 +150,7 @@ test.each([
     givenStore: () =>
       createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
     isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
     expected: {
       state: "no-value-to-show",
@@ -155,10 +164,11 @@ test.each([
   },
 ])(
   "the $name card shows its rows in order",
-  ({ givenStore, isCliInstalled, isRefreshPodsStatusTurnedOff, expected }) => {
+  ({ givenStore, isCliInstalled, isStatusRefreshRequestPending, isRefreshPodsStatusTurnedOff, expected }) => {
     const confirmedStateStore = givenStore();
 
     const card = mapConfirmedStateToCard({
+      isStatusRefreshRequestPending,
       store: confirmedStateStore,
       isCliInstalled,
       isRefreshPodsStatusTurnedOff,
@@ -227,6 +237,7 @@ test.each([
   const confirmedStateStore = givenStore();
 
   const card = mapConfirmedStateToCard({
+    isStatusRefreshRequestPending: false,
     store: confirmedStateStore,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
@@ -238,8 +249,8 @@ test.each([
 
 test.each([
   {
-    name: "a name from the newer read",
-    listeningModeDeviceName: "AirPods Pro",
+    name: "a device name",
+    listeningModeDeviceName: "AirPods Max",
     conversationAwarenessDeviceName: "AirPods Max",
     expectedDeviceRowText: "AirPods Max",
   },
@@ -261,6 +272,7 @@ test.each([
   );
 
   const card = mapConfirmedStateToCard({
+    isStatusRefreshRequestPending: false,
     store: confirmedStateStore,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
@@ -282,6 +294,7 @@ test.each([
   );
 
   const card = mapConfirmedStateToCard({
+    isStatusRefreshRequestPending: false,
     store: confirmedStateStore,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
@@ -298,6 +311,7 @@ test("the Couldn't read status warning row's tooltip changes when Refresh Pods S
   );
   const findWarningRowTooltip = (isRefreshPodsStatusTurnedOff: boolean) => {
     const card = mapConfirmedStateToCard({
+      isStatusRefreshRequestPending: false,
       store: confirmedStateStore,
       isCliInstalled: true,
       isRefreshPodsStatusTurnedOff,
