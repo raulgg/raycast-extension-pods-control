@@ -63,6 +63,7 @@ test.each([
   const confirmedStateStore = givenStore();
 
   const card = mapConfirmedStateToCard({
+    isStatusRefreshRequestPending: false,
     store: confirmedStateStore,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
@@ -98,6 +99,7 @@ test.each([
   );
 
   const card = mapConfirmedStateToCard({
+    isStatusRefreshRequestPending: false,
     store: confirmedStateStore,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: scenario.isRefreshPodsStatusTurnedOff,
