@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /// <reference lib="dom" />
-import { type FSWatcher, watch, writeFileSync } from "fs";
+import { type FSWatcher, readdirSync, watch, writeFileSync } from "fs";
 import { join } from "path";
 import { launchCommand, openExtensionPreferences } from "@raycast/api";
 import { act } from "react";
@@ -36,6 +36,7 @@ vi.mock("@raycast/api", async (importOriginal) => {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const AN_HOUR_AGO_EPOCH_MILLISECONDS = Date.now() - 3_600_000;
+const EXTENSION_ASSETS_PATH = join(__dirname, "../../../extension/assets");
 
 function writeStore(supportPath: string, store: ConfirmedStateStore) {
   writeFileSync(join(supportPath, "confirmed-state.json"), JSON.stringify({ formatVersion: 1, ...store }));
@@ -117,6 +118,11 @@ function createWidgetView() {
         row.getAttribute("data-item-id"),
       );
     },
+    readRowIconSource(rowId: string) {
+      return container
+        .querySelector(`[data-testid="widget-list-item"][data-item-id="${rowId}"]`)
+        ?.getAttribute("data-icon-source");
+    },
     rowTextColor(rowId: string) {
       return container
         .querySelector(
@@ -168,6 +174,38 @@ test("shows the store on its first render with isLoading false, then launches Re
   await act(async () => launch.resolve());
 
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
+});
+
+test("shows each feature's own icon on its row", async () => {
+  using support = createSupportDirectory();
+  writeStore(support.path, confirmedStore("transparency", "on"));
+  stubFolderWatch();
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  vi.mocked(launchCommand).mockResolvedValue();
+  using view = createWidgetView();
+
+  await view.render();
+
+  expect(view.readRowIconSource("listening-mode")).toBe("icons/listening-mode-silhouette.svg");
+  expect(view.readRowIconSource("conversation-awareness")).toBe("icons/conversation-awareness-silhouette.svg");
+});
+
+test("ships an asset file for each feature row's icon", async () => {
+  using support = createSupportDirectory();
+  writeStore(support.path, confirmedStore("transparency", "on"));
+  stubFolderWatch();
+  vi.mocked(isCliInstalled).mockReturnValue(true);
+  vi.mocked(launchCommand).mockResolvedValue();
+  using view = createWidgetView();
+  const assetPaths = readdirSync(EXTENSION_ASSETS_PATH, { recursive: true });
+
+  await view.render();
+
+  const featureRowIconSources = [
+    view.readRowIconSource("listening-mode"),
+    view.readRowIconSource("conversation-awareness"),
+  ];
+  expect(assetPaths).toEqual(expect.arrayContaining(featureRowIconSources));
 });
 
 test("re-reads the store when a watch event names its file, and not for another file", async () => {

@@ -2,7 +2,14 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { createElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
-import type { Alert, Application, Toast as ToastType, PreferenceValues, Widget as WidgetType } from "@raycast/api";
+import type {
+  Alert,
+  Application,
+  Image,
+  Toast as ToastType,
+  PreferenceValues,
+  Widget as WidgetType,
+} from "@raycast/api";
 
 export const confirmAlert: Mock<(options: Alert.Options) => Promise<boolean>> = vi.fn(async () => false);
 
@@ -148,10 +155,8 @@ export const Icon = {
   Clock: "Clock",
   Download: "Download",
   Gear: "Gear",
-  SpeechBubble: "SpeechBubble",
   Terminal: "Terminal",
   Warning: "Warning",
-  Waveform: "Waveform",
 } as const;
 
 export const Color = {
@@ -164,6 +169,15 @@ type WidgetListItemIcon = WidgetType.List.Item.Props["icon"];
 
 function readIconTooltip(icon: WidgetListItemIcon): string | undefined {
   return typeof icon === "object" && icon !== null && "tooltip" in icon ? icon.tooltip : undefined;
+}
+
+function readIconImage(icon: WidgetListItemIcon): Image.ImageLike | undefined | null {
+  return typeof icon === "object" && icon !== null && "value" in icon ? icon.value : icon;
+}
+
+function readImageSource(image: Image.ImageLike | undefined | null): string | undefined {
+  const source = typeof image === "object" && image !== null && "source" in image ? image.source : image;
+  return typeof source === "string" ? source : undefined;
 }
 
 function readTextValue(text: WidgetType.Text | undefined): string | undefined {
@@ -191,7 +205,12 @@ function MockList({ actions, children, isLoading, layout }: WidgetType.List.Prop
 function MockListItem({ accessories, actions, icon, id, subtitle, title }: WidgetType.List.Item.Props) {
   return createElement(
     "div",
-    { "data-testid": "widget-list-item", "data-item-id": id, "data-icon-tooltip": readIconTooltip(icon) },
+    {
+      "data-testid": "widget-list-item",
+      "data-item-id": id,
+      "data-icon-source": readImageSource(readIconImage(icon)),
+      "data-icon-tooltip": readIconTooltip(icon),
+    },
     createElement("div", { "data-testid": "widget-list-item-title" }, title),
     createElement(
       "div",
