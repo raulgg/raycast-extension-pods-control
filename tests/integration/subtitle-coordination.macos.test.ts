@@ -94,7 +94,7 @@ test.skipIf(process.platform !== "darwin")(
 
     await runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
 
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Adaptive ◑ · CA ○̸" });
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Adaptive ◑ · CA Off ○̸" });
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Adaptive ◑" });
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Off ○̸" });
     expect(mockLaunchCommand).toHaveBeenCalledTimes(3);
@@ -165,8 +165,8 @@ test.skipIf(process.platform !== "darwin")(
       await secondRefresh;
 
       expect(mockUpdateCommandMetadata.mock.calls.map(([metadata]) => metadata.subtitle)).toEqual([
-        "Transparency ○ · CA ○̸",
-        "Noise Cancellation ● · CA ○̸",
+        "Transparency ○ · CA Off ○̸",
+        "Noise Cancellation ● · CA Off ○̸",
       ]);
     } finally {
       firstRead.resolve({ state: "transparency", deviceName: "AirPods Pro" });
