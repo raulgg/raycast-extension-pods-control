@@ -99,6 +99,74 @@ test("a write changes only the features it was given", () => {
   });
 });
 
+test("a failed read that names another device discards the last confirmed state", () => {
+  using support = createSupportDirectory();
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
+  });
+
+  recordSettledConfirmedStateReports({
+    listeningMode: {
+      status: "rejected",
+      reason: new CliError("read-error", { result: "error", device: "Beats Fit Pro" }),
+    },
+  });
+
+  expect(readConfirmedStateStore().listeningMode).toMatchObject({
+    lastConfirmed: null,
+    latestReadOutcome: "read-failed",
+    deviceName: "Beats Fit Pro",
+  });
+});
+
+test("a confirmed state for another device discards the other feature's record", () => {
+  using support = createSupportDirectory();
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
+    conversationAwareness: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
+  });
+
+  recordSettledConfirmedStateReports({
+    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "Beats Fit Pro" } },
+  });
+
+  expect(readConfirmedStateStore()).toMatchObject({
+    listeningMode: null,
+    conversationAwareness: { lastConfirmed: { state: "on" }, deviceName: "Beats Fit Pro" },
+  });
+});
+
+test("a status refresh that confirms one feature for another device discards the last confirmed state of a feature that timed out", () => {
+  using support = createSupportDirectory();
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
+    conversationAwareness: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
+  });
+
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "rejected", reason: new Error("timeout") },
+    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "Beats Fit Pro" } },
+  });
+
+  expect(readConfirmedStateStore()).toMatchObject({
+    listeningMode: { lastConfirmed: null, latestReadOutcome: "read-failed", deviceName: null },
+    conversationAwareness: { lastConfirmed: { state: "on" }, deviceName: "Beats Fit Pro" },
+  });
+});
+
+test("a read that names a device keeps a record without a device name", () => {
+  using support = createSupportDirectory();
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: null } },
+  });
+
+  recordSettledConfirmedStateReports({
+    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "Beats Fit Pro" } },
+  });
+
+  expect(readConfirmedStateStore().listeningMode?.lastConfirmed?.state).toBe("transparency");
+});
+
 test.each<{ name: string; reason: unknown; outcome: string }>([
   { name: "no-device as Not connected", reason: new CliError("no-device"), outcome: "not-connected" },
   {

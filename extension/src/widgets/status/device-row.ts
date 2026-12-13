@@ -15,7 +15,7 @@ export function createDeviceRow(
   };
 }
 
-// A command can update just one feature, so the two records may name different devices.
+// The two parallel reads of one status refresh may name different devices.
 export function chooseDeviceName({ listeningMode, conversationAwareness }: ConfirmedStateStore): string | null {
   if (listeningMode === null || conversationAwareness === null) {
     return listeningMode?.deviceName ?? conversationAwareness?.deviceName ?? null;
