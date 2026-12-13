@@ -209,10 +209,15 @@ function MockListItem({ accessories, actions, icon, id, subtitle, title }: Widge
   );
 }
 
+function MockEmptyState() {
+  return null;
+}
+
 export const Widget = {
+  EmptyState: MockEmptyState,
   List: Object.assign(MockList, {
     Item: MockListItem,
     // The mock checks individual members but lacks the enum's type identity.
     Layout: MockListLayout as unknown as typeof WidgetType.List.Layout,
   }),
-} satisfies Pick<typeof WidgetType, "List">;
+} satisfies Pick<typeof WidgetType, "EmptyState" | "List">;
