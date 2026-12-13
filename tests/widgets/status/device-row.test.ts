@@ -10,25 +10,7 @@ import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
 test.each([
   {
-    name: "Listening Mode's read finished last",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createConfirmedRecord("transparency", 10, "AirPods Pro"),
-        createConfirmedRecord("on", 60, "Beats Fit Pro"),
-      ),
-    expectedDeviceRowText: "AirPods Pro",
-  },
-  {
-    name: "Conversation Awareness's read finished last",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createConfirmedRecord("transparency", 60, "AirPods Pro"),
-        createConfirmedRecord("on", 10, "Beats Fit Pro"),
-      ),
-    expectedDeviceRowText: "Beats Fit Pro",
-  },
-  {
-    name: "both reads finished at the same time",
+    name: "the two reads name different devices",
     givenStore: () =>
       createConfirmedStateStore(
         createConfirmedRecord("transparency", 30, "AirPods Pro"),
@@ -37,11 +19,11 @@ test.each([
     expectedDeviceRowText: "AirPods Pro",
   },
   {
-    name: "the newer read has no device name",
+    name: "Listening Mode's read has no device name",
     givenStore: () =>
       createConfirmedStateStore(
-        createConfirmedRecord("transparency", 60, "AirPods Pro"),
-        createConfirmedRecord("on", 10, null),
+        createConfirmedRecord("transparency", 30, null),
+        createConfirmedRecord("on", 30, "AirPods Pro"),
       ),
     expectedDeviceRowText: "AirPods Pro",
   },

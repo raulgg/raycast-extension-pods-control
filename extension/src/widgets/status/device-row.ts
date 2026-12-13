@@ -15,14 +15,6 @@ export function createDeviceRow(
   };
 }
 
-// The two parallel reads of one status refresh may name different devices.
 export function chooseDeviceName({ listeningMode, conversationAwareness }: ConfirmedStateStore): string | null {
-  if (listeningMode === null || conversationAwareness === null) {
-    return listeningMode?.deviceName ?? conversationAwareness?.deviceName ?? null;
-  }
-  const [newerRecord, olderRecord] =
-    conversationAwareness.latestReadFinishedAtEpochMilliseconds > listeningMode.latestReadFinishedAtEpochMilliseconds
-      ? [conversationAwareness, listeningMode]
-      : [listeningMode, conversationAwareness];
-  return newerRecord.deviceName ?? olderRecord.deviceName;
+  return listeningMode?.deviceName ?? conversationAwareness?.deviceName ?? null;
 }

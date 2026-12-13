@@ -249,8 +249,8 @@ test.each([
 
 test.each([
   {
-    name: "a name from the newer read",
-    listeningModeDeviceName: "AirPods Pro",
+    name: "a device name",
+    listeningModeDeviceName: "AirPods Max",
     conversationAwarenessDeviceName: "AirPods Max",
     expectedDeviceRowText: "AirPods Max",
   },
