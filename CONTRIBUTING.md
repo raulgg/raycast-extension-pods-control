@@ -59,6 +59,12 @@ For the maintainer, and for anyone curious why both paths are safe.
 - **From the Store repository to the development repository.** When a pull request touching `extensions/pods-control` merges in `raycast/extensions`, the maintainer runs `npm run pull-contributions` on `main` of the development repository. It brings the upstream changes in as a single `Pull contributions` commit; conflicts are resolved with `git add` and `git merge --continue`. If the CLI cannot fast-forward, the fallback is `git format-patch -1 <merge-commit> -- extensions/pods-control` from a sparse checkout of `raycast/extensions`, applied at the root of the development repository with `git am -p3 --directory=extension`.
 - **From the development repository to the Store repository.** The maintainer runs `npm run pull-contributions` first, then `npm run publish`, both from the root of the development repository. That pushes the extension to the `ext/pods-control` branch of the maintainer's fork of `raycast/extensions` and opens or updates the pull request there. Contributors are credited as commit author or co-author, in `CHANGELOG.md`, and in `contributors`. Publishing is a manual step, so there can be a short delay between a merge in the development repository and the Store release.
 
+## Store screenshots
+
+The Store screenshots live in `extension/metadata/`, named `pods-control-1.png`, `pods-control-2.png`, and so on. Each one is a 2000×1250 PNG. Recapture them with **Capture Window**, the command that ships with Raycast.
+
+Open **Capture Window**'s settings and set **Custom Wallpaper** to [`assets/pods-control-wallpaper.jpg`](assets/pods-control-wallpaper.jpg). Capture Window uses that file as the background of the capture. Use it for every screenshot.
+
 ## Ground rules
 
 - The Pods Control Raycast extension runs the pods-control CLI and reads back macOS state. Anything that needs a new CLI capability starts in the [pods-control CLI repository](https://github.com/raulgg/pods-control).
