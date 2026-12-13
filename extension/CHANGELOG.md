@@ -1,5 +1,9 @@
 # Pods Control Changelog
 
+## [New Pods Status widget icons] - {PR_MERGE_DATE}
+
+- Give Listening Mode and Conversation Awareness their own icons in the Pods Status widget
+
 ## [Add Pods Status widget] - 2026-12-13
 
 - Add the Pods Status widget, which shows the name, listening mode, and Conversation Awareness of the connected device in Root Search. Click a row to cycle the listening mode or toggle Conversation Awareness
