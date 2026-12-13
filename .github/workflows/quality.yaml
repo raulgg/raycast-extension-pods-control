@@ -23,13 +23,13 @@ jobs:
       should-run: ${{ steps.gate.outputs.should-run }}
     steps:
       - id: gate
-        uses: raulgg/stack-ci-gate@v1
+        uses: raulgg/stack-ci-gate@0aa56dbd636b767845e572fefe8a8a487b524879 # v1.1.0
 
   format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -39,14 +39,14 @@ jobs:
   lint:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
       - run: npm run lint
 
   type-check:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
       # The build generates extension/raycast-env.d.ts, which the type check needs.
       - run: npm run build
@@ -55,7 +55,7 @@ jobs:
   unit-tests:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
       - run: npm run test:unit
 
@@ -64,6 +64,6 @@ jobs:
     if: needs.gate.outputs.should-run == 'true'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
       - run: npm run test:integration
