@@ -65,10 +65,6 @@ The Store screenshots live in `extension/metadata/`, named `pods-control-1.png`,
 
 Open **Capture Window**'s settings and set **Custom Wallpaper** to [`assets/pods-control-wallpaper.jpg`](assets/pods-control-wallpaper.jpg). Capture Window uses that file as the background of the capture. Use it for every screenshot.
 
-Open the command you want to capture in development mode. Press the Capture Window hotkey, tick **Save to Metadata**, and capture. Raycast's [screenshot guidelines](https://developers.raycast.com/basics/prepare-an-extension-for-store#screenshots) cover the size, the format, and what to leave out of the image.
-
-Publishing copies `extension/` to the Store repository. The wallpaper stays at the root of the development repository.
-
 ## Ground rules
 
 - The Pods Control Raycast extension runs the pods-control CLI and reads back macOS state. Anything that needs a new CLI capability starts in the [pods-control CLI repository](https://github.com/raulgg/pods-control).

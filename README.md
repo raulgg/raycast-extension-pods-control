@@ -32,8 +32,6 @@ Set to Adaptive and Set to Off start disabled. Adaptive needs a device that supp
 
 ## Screenshots
 
-Recapture these with Raycast's **Capture Window** command. In that command's settings, set **Custom Wallpaper** to [`assets/pods-control-wallpaper.jpg`](assets/pods-control-wallpaper.jpg). The steps are in [Store screenshots](CONTRIBUTING.md#store-screenshots).
-
 Commands in Raycast. Cycle Listening Mode, Toggle Conversation Awareness, and Refresh Pods Status show the confirmed state. The set commands and Manage CLI show the default subtitle.
 
 ![Raycast command list, with the confirmed listening mode and Conversation Awareness in the subtitles](extension/metadata/pods-control-1.png)
