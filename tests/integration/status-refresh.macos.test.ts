@@ -80,7 +80,7 @@ test.skipIf(process.platform !== "darwin")(
     expect(PodsControlCli.getListeningMode).toHaveBeenCalledOnce();
     expect(PodsControlCli.getConversationAwareness).toHaveBeenCalledOnce();
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({
-      subtitle: "Noise Cancellation ● · CA ●",
+      subtitle: "Noise Cancellation ● · CA On ●",
     });
     const listeningRevision = mockLaunchCommand.mock.calls.find(
       ([options]) => options.name === "cycle-listening-mode",
@@ -190,7 +190,7 @@ test.skipIf(process.platform !== "darwin")(
 
     await refreshStatus();
 
-    expect(mockUpdateCommandMetadata).toHaveBeenLastCalledWith({ subtitle: "Noise Cancellation ● · CA ●" });
+    expect(mockUpdateCommandMetadata).toHaveBeenLastCalledWith({ subtitle: "Noise Cancellation ● · CA On ●" });
 
     await refreshStatus();
 
@@ -199,9 +199,9 @@ test.skipIf(process.platform !== "darwin")(
     await refreshStatus();
 
     expect(mockUpdateCommandMetadata.mock.calls).toEqual([
-      [{ subtitle: "Noise Cancellation ● · CA ●" }],
+      [{ subtitle: "Noise Cancellation ● · CA On ●" }],
       [{ subtitle: "Not connected" }],
-      [{ subtitle: "Transparency ○ · CA ○̸" }],
+      [{ subtitle: "Transparency ○ · CA Off ○̸" }],
     ]);
   },
 );
@@ -259,11 +259,11 @@ test.skipIf(process.platform !== "darwin")(
 
     await refreshStatus();
 
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledExactlyOnceWith({ subtitle: "Noise Cancellation ● · CA ●" });
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledExactlyOnceWith({ subtitle: "Noise Cancellation ● · CA On ●" });
 
     await refreshStatus();
 
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledExactlyOnceWith({ subtitle: "Noise Cancellation ● · CA ●" });
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledExactlyOnceWith({ subtitle: "Noise Cancellation ● · CA On ●" });
   },
 );
 
@@ -448,7 +448,7 @@ test.skipIf(process.platform !== "darwin")(
 
     await runStatusRefresh({ showFeedback: true });
 
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "CA ●" });
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "CA On ●" });
     expect(toast.style).toBe(Toast.Style.Failure);
     expect(toast.title).toBe("Status partially read");
     expect(toast.message).toBe(
@@ -574,7 +574,7 @@ test.skipIf(process.platform !== "darwin")(
 
     await refreshStatus();
 
-    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Transparency ○ · CA ○̸" });
+    expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Transparency ○ · CA Off ○̸" });
   },
 );
 

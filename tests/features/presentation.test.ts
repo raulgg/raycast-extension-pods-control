@@ -36,11 +36,11 @@ test.each([
 });
 
 test.each([
-  [{ listeningMode: "noise-cancellation", conversationAwareness: "on" }, "Noise Cancellation ● · CA ●"],
-  [{ listeningMode: "transparency", conversationAwareness: "off" }, "Transparency ○ · CA ○̸"],
+  [{ listeningMode: "noise-cancellation", conversationAwareness: "on" }, "Noise Cancellation ● · CA On ●"],
+  [{ listeningMode: "transparency", conversationAwareness: "off" }, "Transparency ○ · CA Off ○̸"],
   [{ listeningMode: "adaptive", conversationAwareness: null }, "Adaptive ◑"],
-  [{ listeningMode: null, conversationAwareness: "on" }, "CA ●"],
-  [{ listeningMode: null, conversationAwareness: "off" }, "CA ○̸"],
+  [{ listeningMode: null, conversationAwareness: "on" }, "CA On ●"],
+  [{ listeningMode: null, conversationAwareness: "off" }, "CA Off ○̸"],
   [{ listeningMode: "off", conversationAwareness: null }, "Off ○̸"],
   [{ listeningMode: null, conversationAwareness: null }, null],
 ] as const)("formats a combined status subtitle %j", (status, expected) => {
