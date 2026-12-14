@@ -7,12 +7,15 @@ export type FeatureReadOutcome = (typeof FEATURE_READ_OUTCOMES)[number];
 export type FeatureReading<State> =
   { outcome: "confirmed"; state: State } | { outcome: Exclude<FeatureReadOutcome, "confirmed"> };
 
-export interface DeviceStatus {
+export interface DeviceReadings {
   deviceName: string | null;
-  /** False also when the CLI can't tell whether the device is the audio output. */
-  isConfirmedAudioOutput: boolean;
   listeningMode: FeatureReading<ListeningModes>;
   conversationAwareness: FeatureReading<ConversationAwarenessState>;
+}
+
+export interface DeviceStatus extends DeviceReadings {
+  /** False also when the CLI can't tell whether the device is the audio output. */
+  isConfirmedAudioOutput: boolean;
 }
 
 export type SettledDeviceStatus = PromiseSettledResult<DeviceStatus>;

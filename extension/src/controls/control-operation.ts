@@ -7,13 +7,13 @@ import { PODS_STATUS_COMMAND_NAME } from "../commands/names";
 import { recordDeviceStatus } from "../confirmed-state/write";
 import { type ToastManager } from "../feedback/toast-manager";
 import { type SubtitleChannel, withSubtitleOperation } from "../subtitles/coordination";
-import type { DeviceStatus, FeatureReading, SettledDeviceStatus } from "../features/device-status";
+import type { DeviceReadings, FeatureReading } from "../features/device-status";
 import type { ConfirmedStateReport, ConversationAwarenessState, ListeningModes } from "../features/types";
 
 type ConfirmedReading<State> = Extract<FeatureReading<State>, { outcome: "confirmed" }>;
 
 /** The device a change was made on, and only the feature it confirmed. */
-export type ConfirmedChange = Pick<DeviceStatus, "deviceName"> &
+export type ConfirmedChange = Pick<DeviceReadings, "deviceName"> &
   (
     | { listeningMode: ConfirmedReading<ListeningModes>; conversationAwareness?: never }
     | { conversationAwareness: ConfirmedReading<ConversationAwarenessState>; listeningMode?: never }
@@ -26,38 +26,35 @@ export function extractConfirmedStateReportFromError<State>(
   return error instanceof CliError ? buildReport(error.payload) : null;
 }
 
-function createDeviceStatusAfterChange(
-  confirmedChange: ConfirmedChange,
-  settledDeviceStatus: SettledDeviceStatus,
-): DeviceStatus {
-  if (settledDeviceStatus.status === "rejected") {
-    return {
-      isConfirmedAudioOutput: false,
-      listeningMode: { outcome: "read-failed" },
-      conversationAwareness: { outcome: "read-failed" },
-      ...confirmedChange,
-    };
-  }
-  const deviceStatus = settledDeviceStatus.value;
-  // macOS can still report the old state right after a change, so the change wins over the read.
-  // Two different names may or may not be the same device, so keep the read as it is.
-  const isSameDevice = confirmedChange.deviceName === null || confirmedChange.deviceName === deviceStatus.deviceName;
-  return isSameDevice ? { ...deviceStatus, ...confirmedChange, deviceName: deviceStatus.deviceName } : deviceStatus;
+const FAILED_READINGS: DeviceReadings = {
+  deviceName: null,
+  listeningMode: { outcome: "read-failed" },
+  conversationAwareness: { outcome: "read-failed" },
+};
+
+function hasReadNeitherFeature({ listeningMode, conversationAwareness }: DeviceReadings): boolean {
+  return listeningMode.outcome === "read-failed" && conversationAwareness.outcome === "read-failed";
+}
+
+function applyConfirmedChange(readings: DeviceReadings, confirmedChange: ConfirmedChange): DeviceReadings {
+  const deviceName = confirmedChange.deviceName ?? readings.deviceName;
+  // Two different names may or may not be the same device, so keep what was read.
+  if (deviceName !== readings.deviceName && !hasReadNeitherFeature(readings)) return readings;
+  // macOS can still report the old state right after a change, so the change wins.
+  return { ...readings, ...confirmedChange, deviceName };
 }
 
 async function recordDeviceStatusAfterChange(confirmedChange: ConfirmedChange): Promise<void> {
   const [settledDeviceStatus] = await Promise.allSettled([getDeviceStatus()]);
-  recordDeviceStatus({
-    status: "fulfilled",
-    value: createDeviceStatusAfterChange(confirmedChange, settledDeviceStatus),
-  });
+  const readings = settledDeviceStatus.status === "fulfilled" ? settledDeviceStatus.value : FAILED_READINGS;
+  recordDeviceStatus({ status: "fulfilled", value: applyConfirmedChange(readings, confirmedChange) });
 }
 
 const OFF_NOT_SET_HINT =
   "macOS did not confirm Off after the requested change. Off Listening Mode may be turned off in your AirPods or Beats settings; " +
   "turn it on, or disable Off in the Cycle Listening Mode preferences and disable the Set to Off command.";
 
-export async function runWithSubtitleOperation(
+export async function runControlOperation(
   channel: SubtitleChannel,
   toast: ToastManager,
   operation: (revision: SubtitleRevision) => Promise<ConfirmedChange | null>,

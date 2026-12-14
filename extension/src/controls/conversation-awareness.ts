@@ -6,7 +6,7 @@ import { ToastManager } from "../feedback/toast-manager";
 import { publishConversationAwarenessSubtitle } from "../subtitles/feature-subtitles";
 import {
   extractConfirmedStateReportFromError,
-  runWithSubtitleOperation,
+  runControlOperation,
   showCliFailure,
   type ConfirmedChange,
 } from "./control-operation";
@@ -57,5 +57,5 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
     }
   };
 
-  await runWithSubtitleOperation("conversation-awareness", toast, run);
+  await runControlOperation("conversation-awareness", toast, run);
 }

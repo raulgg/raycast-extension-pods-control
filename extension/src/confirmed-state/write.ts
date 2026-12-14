@@ -10,11 +10,13 @@ import {
   type StatusRecord,
 } from "./format";
 import { readStatusRecord } from "./read";
-import type { DeviceStatus, FeatureReading, SettledDeviceStatus } from "../features/device-status";
+import type { DeviceReadings, FeatureReading } from "../features/device-status";
 
-function classifyConnectionOutcome(settledDeviceStatus: SettledDeviceStatus): ConnectionOutcome | null {
-  if (settledDeviceStatus.status === "fulfilled" || !(settledDeviceStatus.reason instanceof CliError)) return null;
-  switch (settledDeviceStatus.reason.code) {
+type SettledDeviceReadings = PromiseSettledResult<DeviceReadings>;
+
+function classifyConnectionOutcome(settledDeviceReadings: SettledDeviceReadings): ConnectionOutcome | null {
+  if (settledDeviceReadings.status === "fulfilled" || !(settledDeviceReadings.reason instanceof CliError)) return null;
+  switch (settledDeviceReadings.reason.code) {
     case "no-device":
       return "not-connected";
     case "ambiguous-device":
@@ -24,11 +26,10 @@ function classifyConnectionOutcome(settledDeviceStatus: SettledDeviceStatus): Co
   }
 }
 
-function createDeviceStatusFromReadError(error: unknown): DeviceStatus {
+function createReadingsFromReadError(error: unknown): DeviceReadings {
   const outcome = error instanceof CliError && error.code === "unavailable" ? "unavailable" : "read-failed";
   return {
     deviceName: null,
-    isConfirmedAudioOutput: false,
     listeningMode: { outcome },
     conversationAwareness: { outcome },
   };
@@ -56,20 +57,20 @@ function createNextFeatureRecord<State>(
 
 function createNextStatusRecord(
   previousRecord: StatusRecord | null,
-  settledDeviceStatus: SettledDeviceStatus,
+  settledDeviceReadings: SettledDeviceReadings,
 ): StatusRecord {
   const readFinishedAtEpochMilliseconds = Date.now();
-  const deviceStatus =
-    settledDeviceStatus.status === "fulfilled"
-      ? settledDeviceStatus.value
-      : createDeviceStatusFromReadError(settledDeviceStatus.reason);
-  const { listeningMode, conversationAwareness } = deviceStatus;
+  const readings =
+    settledDeviceReadings.status === "fulfilled"
+      ? settledDeviceReadings.value
+      : createReadingsFromReadError(settledDeviceReadings.reason);
+  const { listeningMode, conversationAwareness } = readings;
   // Without a name, nothing shows that the device is another one.
-  const deviceName = deviceStatus.deviceName ?? previousRecord?.deviceName ?? null;
+  const deviceName = readings.deviceName ?? previousRecord?.deviceName ?? null;
   const sameDeviceRecord = previousRecord?.deviceName === deviceName ? previousRecord : null;
   return {
     deviceName,
-    connectionOutcome: classifyConnectionOutcome(settledDeviceStatus),
+    connectionOutcome: classifyConnectionOutcome(settledDeviceReadings),
     latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
     listeningMode: createNextFeatureRecord(
       sameDeviceRecord?.listeningMode,
@@ -93,9 +94,9 @@ function writeStatusRecord(statusRecord: StatusRecord): void {
 }
 
 // Hold the operation lock across the read and write so concurrent changes cannot erase each other.
-export function recordDeviceStatus(settledDeviceStatus: SettledDeviceStatus): void {
+export function recordDeviceStatus(settledDeviceReadings: SettledDeviceReadings): void {
   try {
-    writeStatusRecord(createNextStatusRecord(readStatusRecord(), settledDeviceStatus));
+    writeStatusRecord(createNextStatusRecord(readStatusRecord(), settledDeviceReadings));
   } catch (error) {
     console.error("Failed to save the status record", error);
   }

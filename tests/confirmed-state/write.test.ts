@@ -136,7 +136,6 @@ test("a read of another device drops the last confirmed states of the old one", 
     status: "fulfilled",
     value: {
       deviceName: "Beats Fit Pro",
-      isConfirmedAudioOutput: false,
       listeningMode: { outcome: "read-failed" },
       conversationAwareness: { outcome: "unavailable" },
     },
@@ -157,7 +156,6 @@ test("a change confirmed without a device name belongs to the previously saved d
     status: "fulfilled",
     value: {
       deviceName: null,
-      isConfirmedAudioOutput: false,
       listeningMode: { outcome: "confirmed", state: "adaptive" },
       conversationAwareness: { outcome: "read-failed" },
     },

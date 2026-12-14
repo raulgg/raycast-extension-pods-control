@@ -722,6 +722,27 @@ test.each([
   },
 );
 
+test("saves a change on its own device when a status read that names another device read neither feature", async () => {
+  using supportDirectory = createSupportDirectory();
+  stubControlWorkflow();
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "off") });
+  vi.mocked(PodsControlCli.setListeningMode).mockResolvedValue({ state: "adaptive", deviceName: "AirPods Pro" });
+  vi.mocked(PodsControlCli.getDeviceStatus).mockResolvedValue({
+    deviceName: "Beats Fit Pro",
+    isConfirmedAudioOutput: false,
+    listeningMode: { outcome: "read-failed" },
+    conversationAwareness: { outcome: "read-failed" },
+  });
+
+  await runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "AirPods Pro",
+    listeningMode: { lastConfirmed: { state: "adaptive" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { lastConfirmed: { state: "off" }, latestReadOutcome: "read-failed" },
+  });
+});
+
 test("saves the status read as it is when it names another device than the change", async () => {
   using supportDirectory = createSupportDirectory();
   stubControlWorkflow();

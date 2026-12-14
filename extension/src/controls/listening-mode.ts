@@ -7,7 +7,7 @@ import { ToastManager } from "../feedback/toast-manager";
 import { publishListeningModeSubtitle } from "../subtitles/feature-subtitles";
 import {
   extractConfirmedStateReportFromError,
-  runWithSubtitleOperation,
+  runControlOperation,
   showCliFailure,
   type ConfirmedChange,
 } from "./control-operation";
@@ -50,7 +50,7 @@ export async function runSetListeningModeCommand(
     }
   };
 
-  await runWithSubtitleOperation("listening-mode", toast, run);
+  await runControlOperation("listening-mode", toast, run);
 }
 
 function getEnabledListeningModes(): ListeningModes[] {
@@ -115,5 +115,5 @@ export async function runCycleListeningModeCommand(): Promise<void> {
     }
   };
 
-  await runWithSubtitleOperation("listening-mode", toast, run);
+  await runControlOperation("listening-mode", toast, run);
 }
