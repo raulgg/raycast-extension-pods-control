@@ -1,9 +1,14 @@
 import { getPreferenceValues } from "@raycast/api";
 import { expect, vi, test } from "vitest";
+import { createConfirmedDeviceStatus } from "../fixtures/device-status";
 import { createFakeCli } from "../fixtures/fake-cli";
+import { createSupportDirectory } from "../fixtures/support-directory";
+import { getDeviceStatus } from "@/cli/client";
 import { CliError } from "@/cli/errors";
 import { runCli } from "@/cli/transport";
 import { readInstalledVersion } from "@/cli/version";
+import { readStatusRecord } from "@/confirmed-state/read";
+import { recordDeviceStatus } from "@/confirmed-state/write";
 
 const mockGetPreferenceValues = vi.mocked(getPreferenceValues);
 
@@ -113,4 +118,36 @@ test("reads the installed CLI version from plain --version output of a real proc
   const version = await readInstalledVersion(cli.path);
 
   expect(version).toBe("0.3.0");
+});
+
+test("a failed status read that names another device drops the last confirmed states of the old one", async () => {
+  using support = createSupportDirectory();
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on", "AirPods Pro") });
+  const payload = JSON.stringify({
+    result: "error",
+    error: "read-error",
+    devices: [
+      {
+        device: "Beats Fit Pro",
+        isSelectedAudioOutput: null,
+        listeningMode: null,
+        conversationAwareness: null,
+        errors: {
+          isSelectedAudioOutput: "read-error",
+          listeningMode: "read-error",
+          conversationAwareness: "read-error",
+        },
+      },
+    ],
+  });
+  await using cli = await installFakeCli(`printf '%s' '${payload}'\nexit 5`);
+
+  const [settledDeviceStatus] = await Promise.allSettled([getDeviceStatus()]);
+  recordDeviceStatus(settledDeviceStatus);
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "Beats Fit Pro",
+    listeningMode: { lastConfirmed: null, latestReadOutcome: "read-failed" },
+    conversationAwareness: { lastConfirmed: null, latestReadOutcome: "read-failed" },
+  });
 });

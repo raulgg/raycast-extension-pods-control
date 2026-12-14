@@ -86,7 +86,7 @@ Already installed? Check **CLI Path** in the extension preferences. Leave it bla
 
 **Not connected** means no AirPods or Beats are connected to your Mac. Connect them in **Bluetooth Settings**.
 
-With several pairs connected, the extension uses the one that is the audio output. **Multiple devices** means none of them is. Choose the pair you want to control as the audio output, or disconnect the others.
+With several pairs connected, **Refresh Pods Status** and the Pods Status widget use the one that is the audio output. They report **Multiple devices** if none of them is. Choose the pair you want as the audio output, or disconnect the others. If a command still reports several devices, disconnect the others.
 
 ### Adaptive or Conversation Awareness is not supported
 

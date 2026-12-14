@@ -30,9 +30,9 @@ flowchart TD
 
 Commands can overlap. `subtitles/` coordinates device operations and publication so a delayed result cannot supersede a newer one.
 
-`confirmed-state/` shares the last confirmed state across launches. It holds one status record: one device name and both features. Every command that reads the device saves the whole record from a single status read, so the features cannot disagree about the device or its connection. `cli/` chooses the device.
+`confirmed-state/` shares the last confirmed state across launches. It holds one status record: one device name and both features. Each save replaces the whole record and takes both features from a single status read, so they cannot disagree about the device or its connection. `cli/` chooses the device.
 
-A control command reads the status after its change and saves its own confirmed state over that read, because macOS can still report the old one.
+A control command that confirms a state then reads the status and saves its own confirmed state over that read, because macOS can still report the old one. A control command that confirms nothing saves nothing. Toggle Conversation Awareness also reads that feature before its change, but only to choose the new state.
 
 The Pods Status widget renders the status record and requests work through commands. This keeps device access independent of rendering.
 

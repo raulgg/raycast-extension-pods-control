@@ -12,7 +12,7 @@ export interface SubtitleDispatchResult {
 }
 
 export interface StatusRefreshResult {
-  deviceStatus: SettledDeviceStatus;
+  settledDeviceStatus: SettledDeviceStatus;
   subtitleDispatch: SubtitleDispatchResult;
 }
 
@@ -21,24 +21,26 @@ export interface FeatureReadFailure {
   message: string;
 }
 
-function hasCliErrorCode(deviceStatus: SettledDeviceStatus, code: CliErrorCode): boolean {
+function hasCliErrorCode(settledDeviceStatus: SettledDeviceStatus, code: CliErrorCode): boolean {
   return (
-    deviceStatus.status === "rejected" && deviceStatus.reason instanceof CliError && deviceStatus.reason.code === code
+    settledDeviceStatus.status === "rejected" &&
+    settledDeviceStatus.reason instanceof CliError &&
+    settledDeviceStatus.reason.code === code
   );
 }
 
-export function isNotConnected(deviceStatus: SettledDeviceStatus): boolean {
-  return hasCliErrorCode(deviceStatus, "no-device");
+export function isNotConnected(settledDeviceStatus: SettledDeviceStatus): boolean {
+  return hasCliErrorCode(settledDeviceStatus, "no-device");
 }
 
-export function hasConfirmedFeature(deviceStatus: SettledDeviceStatus): boolean {
-  const { listeningMode, conversationAwareness } = selectConfirmedStates(deviceStatus);
+export function hasConfirmedFeature(settledDeviceStatus: SettledDeviceStatus): boolean {
+  const { listeningMode, conversationAwareness } = selectConfirmedStates(settledDeviceStatus);
   return listeningMode !== null || conversationAwareness !== null;
 }
 
-export function hasUnavailableFeature(deviceStatus: SettledDeviceStatus): boolean {
-  if (deviceStatus.status === "rejected") return hasCliErrorCode(deviceStatus, "unavailable");
-  const { listeningMode, conversationAwareness } = deviceStatus.value;
+export function hasUnavailableFeature(settledDeviceStatus: SettledDeviceStatus): boolean {
+  if (settledDeviceStatus.status === "rejected") return hasCliErrorCode(settledDeviceStatus, "unavailable");
+  const { listeningMode, conversationAwareness } = settledDeviceStatus.value;
   return listeningMode.outcome === "unavailable" || conversationAwareness.outcome === "unavailable";
 }
 
@@ -54,8 +56,14 @@ function describeReadFailure(reading: FeatureReading<unknown>): string | null {
 }
 
 // macOS exposes Conversation Awareness only while the device is the audio output.
-function isExpectedWithoutAudioOutput({ listeningMode, conversationAwareness }: DeviceStatus): boolean {
-  return listeningMode.outcome === "confirmed" && conversationAwareness.outcome === "unavailable";
+function isExpectedWithoutAudioOutput({
+  isConfirmedAudioOutput,
+  listeningMode,
+  conversationAwareness,
+}: DeviceStatus): boolean {
+  return (
+    !isConfirmedAudioOutput && listeningMode.outcome === "confirmed" && conversationAwareness.outcome === "unavailable"
+  );
 }
 
 export function collectFeatureReadFailures(deviceStatus: DeviceStatus): FeatureReadFailure[] {
@@ -71,7 +79,7 @@ export function collectFeatureReadFailures(deviceStatus: DeviceStatus): FeatureR
   return failures;
 }
 
-export function isNormalStatusRead(deviceStatus: SettledDeviceStatus): boolean {
-  if (deviceStatus.status === "rejected") return isNotConnected(deviceStatus);
-  return hasConfirmedFeature(deviceStatus) && collectFeatureReadFailures(deviceStatus.value).length === 0;
+export function isNormalStatusRead(settledDeviceStatus: SettledDeviceStatus): boolean {
+  if (settledDeviceStatus.status === "rejected") return isNotConnected(settledDeviceStatus);
+  return hasConfirmedFeature(settledDeviceStatus) && collectFeatureReadFailures(settledDeviceStatus.value).length === 0;
 }

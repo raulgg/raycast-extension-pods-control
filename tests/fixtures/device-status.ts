@@ -8,6 +8,7 @@ export function createConfirmedDeviceStatus(
 ): DeviceStatus {
   return {
     deviceName,
+    isConfirmedAudioOutput: true,
     listeningMode: { outcome: "confirmed", state: listeningMode },
     conversationAwareness: { outcome: "confirmed", state: conversationAwareness },
   };

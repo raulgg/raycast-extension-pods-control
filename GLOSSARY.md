@@ -72,7 +72,7 @@ The most recent confirmed state of a feature, even if a later read failed.
 _Avoid_: stale state, cached state, old state, saved state
 
 **Status record**:
-What the extension saves after it reads the device: its name, when the read finished, and the last confirmed state of each feature.
+What the extension saves after it reads the device: its name, when the latest read finished, whether that read found Not connected or Multiple devices connected, and the last confirmed state and latest read outcome of each feature.
 _Avoid_: store, cache
 
 **Set**:
@@ -116,9 +116,6 @@ _Avoid_: combined subtitle
 **Default subtitle**:
 The subtitle used when a command has no confirmed state to display.
 
-**Status read**:
-One `status` call to the CLI, which returns the device's name and all its features.
-
 **Status refresh**:
 A status read that updates the command subtitles and the Pods Status widget.
 _Avoid_: refresh (alone), status update, sync
@@ -142,6 +139,9 @@ _Avoid_: refresh (alone), widget run, widget update
 **CLI**:
 The pods-control CLI, the command-line tool the extension runs to talk to the device.
 _Avoid_: Pods Control CLI, helper, binary
+
+**Status read**:
+One `status` call to the CLI, which returns the device's name and all its features.
 
 **CLI Path**:
 The extension preference that points to the CLI and replaces automatic detection.

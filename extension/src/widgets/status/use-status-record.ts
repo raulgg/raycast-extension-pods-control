@@ -20,12 +20,12 @@ export function useStatusRecord(): StatusRecordReader {
       const watcher = watch(environment.supportPath, (_eventType, fileName) => {
         if (fileName === CONFIRMED_STATE_FILE_NAME) rereadStatusRecord();
       });
-      watcher.on("error", (error) => console.error("Failed to watch the last confirmed state", error));
+      watcher.on("error", (error) => console.error("Failed to watch the status record", error));
       // A write can land between the first render's read and the start of the watch.
       rereadStatusRecord();
       return () => watcher.close();
     } catch (error) {
-      console.error("Failed to watch the last confirmed state", error);
+      console.error("Failed to watch the status record", error);
       return undefined;
     }
   }, []);

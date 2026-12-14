@@ -7,11 +7,17 @@ import { PODS_STATUS_COMMAND_NAME } from "../commands/names";
 import { recordDeviceStatus } from "../confirmed-state/write";
 import { type ToastManager } from "../feedback/toast-manager";
 import { type SubtitleChannel, withSubtitleOperation } from "../subtitles/coordination";
-import type { DeviceStatus, SettledDeviceStatus } from "../features/device-status";
-import type { ConfirmedStateReport } from "../features/types";
+import type { DeviceStatus, FeatureReading, SettledDeviceStatus } from "../features/device-status";
+import type { ConfirmedStateReport, ConversationAwarenessState, ListeningModes } from "../features/types";
+
+type ConfirmedReading<State> = Extract<FeatureReading<State>, { outcome: "confirmed" }>;
 
 /** The device a change was made on, and only the feature it confirmed. */
-type ConfirmedChange = Pick<DeviceStatus, "deviceName"> & Partial<DeviceStatus>;
+export type ConfirmedChange = Pick<DeviceStatus, "deviceName"> &
+  (
+    | { listeningMode: ConfirmedReading<ListeningModes>; conversationAwareness?: never }
+    | { conversationAwareness: ConfirmedReading<ConversationAwarenessState>; listeningMode?: never }
+  );
 
 export function extractConfirmedStateReportFromError<State>(
   error: unknown,
@@ -26,19 +32,20 @@ function createDeviceStatusAfterChange(
 ): DeviceStatus {
   if (settledDeviceStatus.status === "rejected") {
     return {
+      isConfirmedAudioOutput: false,
       listeningMode: { outcome: "read-failed" },
       conversationAwareness: { outcome: "read-failed" },
       ...confirmedChange,
     };
   }
   const deviceStatus = settledDeviceStatus.value;
-  // macOS can report the old state right after a change, and the CLI can name one device in two ways.
-  return deviceStatus.deviceName === confirmedChange.deviceName
-    ? { ...deviceStatus, ...confirmedChange }
-    : deviceStatus;
+  // macOS can still report the old state right after a change, so the change wins over the read.
+  // Two different names may or may not be the same device, so keep the read as it is.
+  const isSameDevice = confirmedChange.deviceName === null || confirmedChange.deviceName === deviceStatus.deviceName;
+  return isSameDevice ? { ...deviceStatus, ...confirmedChange, deviceName: deviceStatus.deviceName } : deviceStatus;
 }
 
-export async function recordDeviceStatusAfterChange(confirmedChange: ConfirmedChange): Promise<void> {
+async function recordDeviceStatusAfterChange(confirmedChange: ConfirmedChange): Promise<void> {
   const [settledDeviceStatus] = await Promise.allSettled([getDeviceStatus()]);
   recordDeviceStatus({
     status: "fulfilled",
@@ -53,13 +60,14 @@ const OFF_NOT_SET_HINT =
 export async function runWithSubtitleOperation(
   channel: SubtitleChannel,
   toast: ToastManager,
-  operation: (revision: SubtitleRevision) => Promise<void>,
+  operation: (revision: SubtitleRevision) => Promise<ConfirmedChange | null>,
 ): Promise<void> {
   let entered = false;
   try {
     await withSubtitleOperation(channel, async (revision) => {
       entered = true;
-      await operation(revision);
+      const confirmedChange = await operation(revision);
+      if (confirmedChange) await recordDeviceStatusAfterChange(confirmedChange);
     });
   } catch (error) {
     if (entered) throw error;

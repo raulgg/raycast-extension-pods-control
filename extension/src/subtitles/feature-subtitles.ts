@@ -4,9 +4,9 @@ import { recordDeviceStatus } from "../confirmed-state/write";
 import { selectConfirmedStates } from "../features/device-status";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleOperation } from "../subtitles/coordination";
-import type { ConversationAwarenessState, ListeningModes, StatusSnapshot } from "../features/types";
+import type { ConversationAwarenessState, ListeningModes, ConfirmedStates } from "../features/types";
 
-async function readAndRecordConfirmedStates(): Promise<StatusSnapshot> {
+async function readAndRecordConfirmedStates(): Promise<ConfirmedStates> {
   const [settledDeviceStatus] = await Promise.allSettled([PodsControlCli.getDeviceStatus()]);
   recordDeviceStatus(settledDeviceStatus);
   return selectConfirmedStates(settledDeviceStatus);

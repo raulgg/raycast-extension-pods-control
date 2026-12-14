@@ -1,4 +1,4 @@
-import type { StatusSnapshot, ConversationAwarenessState, ListeningModes } from "./types";
+import type { ConfirmedStates, ConversationAwarenessState, ListeningModes } from "./types";
 
 interface StatePresentation {
   label: string;
@@ -38,7 +38,7 @@ export function conversationAwarenessHud(state: ConversationAwarenessState): str
   return `Conversation Awareness ${label} ${symbol}`;
 }
 
-export function formatStatusSubtitle(status: StatusSnapshot): string | null {
+export function formatStatusSubtitle(status: ConfirmedStates): string | null {
   const parts: string[] = [];
 
   if (status.listeningMode) {

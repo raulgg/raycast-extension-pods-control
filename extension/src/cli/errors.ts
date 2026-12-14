@@ -33,8 +33,7 @@ export const ERROR_MESSAGES: Record<CliErrorCode, string> = {
   "read-error": "The CLI could not read status. Check that your AirPods or Beats are connected and try again.",
   unavailable: "This feature is unavailable on your AirPods or Beats right now.",
   "state-uncertain": "The CLI could not confirm the final listening state.",
-  "ambiguous-device":
-    "Multiple compatible devices are connected. Choose one as the audio output, or disconnect all but one, and try again.",
+  "ambiguous-device": "Multiple compatible devices are connected. Disconnect all but one and try again.",
   "invalid-response": "The pods-control CLI returned an invalid response.",
   unknown: "The pods-control CLI failed unexpectedly.",
 };

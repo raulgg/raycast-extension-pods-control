@@ -6,17 +6,17 @@ import { ToastManager } from "../feedback/toast-manager";
 import { publishConversationAwarenessSubtitle } from "../subtitles/feature-subtitles";
 import {
   extractConfirmedStateReportFromError,
-  recordDeviceStatusAfterChange,
   runWithSubtitleOperation,
   showCliFailure,
+  type ConfirmedChange,
 } from "./control-operation";
 import type { ConfirmedStateReport, ConversationAwarenessState } from "../features/types";
 
-async function recordConversationAwarenessChange({
+function createConversationAwarenessChange({
   state,
   deviceName,
-}: ConfirmedStateReport<ConversationAwarenessState>): Promise<void> {
-  await recordDeviceStatusAfterChange({ deviceName, conversationAwareness: { outcome: "confirmed", state } });
+}: ConfirmedStateReport<ConversationAwarenessState>): ConfirmedChange {
+  return { deviceName, conversationAwareness: { outcome: "confirmed", state } };
 }
 
 async function showToggleFailure(toast: ToastManager, error: unknown): Promise<void> {
@@ -38,14 +38,14 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
   });
   await toast.setToLoading();
 
-  const run = async (revision: SubtitleRevision): Promise<void> => {
+  const run = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const reportBeforeToggle = await PodsControlCli.getConversationAwareness();
       const nextState: ConversationAwarenessState = reportBeforeToggle.state === "on" ? "off" : "on";
       const confirmedReport = await PodsControlCli.setConversationAwareness(nextState);
       await publishConversationAwarenessSubtitle(confirmedReport.state, revision);
       await toast.setToSuccess({ titleOverride: conversationAwarenessHud(confirmedReport.state) });
-      await recordConversationAwarenessChange(confirmedReport);
+      return createConversationAwarenessChange(confirmedReport);
     } catch (error) {
       const carriedReport = extractConfirmedStateReportFromError(
         error,
@@ -53,7 +53,7 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
       );
       await publishConversationAwarenessSubtitle(carriedReport?.state ?? null, revision);
       await showToggleFailure(toast, error);
-      if (carriedReport) await recordConversationAwarenessChange(carriedReport);
+      return carriedReport && createConversationAwarenessChange(carriedReport);
     }
   };
 

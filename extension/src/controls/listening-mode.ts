@@ -7,17 +7,17 @@ import { ToastManager } from "../feedback/toast-manager";
 import { publishListeningModeSubtitle } from "../subtitles/feature-subtitles";
 import {
   extractConfirmedStateReportFromError,
-  recordDeviceStatusAfterChange,
   runWithSubtitleOperation,
   showCliFailure,
+  type ConfirmedChange,
 } from "./control-operation";
 import type { ConfirmedStateReport, ListeningModes } from "../features/types";
 interface SetListeningModeCommandOptions {
   updateCycleSubtitle: boolean;
 }
 
-async function recordListeningModeChange({ state, deviceName }: ConfirmedStateReport<ListeningModes>): Promise<void> {
-  await recordDeviceStatusAfterChange({ deviceName, listeningMode: { outcome: "confirmed", state } });
+function createListeningModeChange({ state, deviceName }: ConfirmedStateReport<ListeningModes>): ConfirmedChange {
+  return { deviceName, listeningMode: { outcome: "confirmed", state } };
 }
 
 export async function runSetListeningModeCommand(
@@ -32,21 +32,21 @@ export async function runSetListeningModeCommand(
   });
   await toast.setToLoading();
 
-  const run = async (revision: SubtitleRevision): Promise<void> => {
+  const run = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const confirmedReport = await PodsControlCli.setListeningMode(modeToActivate);
       if (updateCycleSubtitle) {
         await publishListeningModeSubtitle(confirmedReport.state, revision);
       }
       await toast.setToSuccess({ titleOverride: listeningModeHud(confirmedReport.state) });
-      await recordListeningModeChange(confirmedReport);
+      return createListeningModeChange(confirmedReport);
     } catch (error) {
       const carriedReport = extractConfirmedStateReportFromError(error, PodsControlCli.extractListeningModeReport);
       if (updateCycleSubtitle) {
         await publishListeningModeSubtitle(carriedReport?.state ?? null, revision);
       }
       await showCliFailure(toast, error, { offRequested: modeToActivate === "off" });
-      if (carriedReport) await recordListeningModeChange(carriedReport);
+      return carriedReport && createListeningModeChange(carriedReport);
     }
   };
 
@@ -99,19 +99,19 @@ export async function runCycleListeningModeCommand(): Promise<void> {
     return;
   }
 
-  const run = async (revision: SubtitleRevision): Promise<void> => {
+  const run = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const confirmedReport = await PodsControlCli.cycleListeningMode(enabledModes);
       await publishListeningModeSubtitle(confirmedReport.state, revision);
       await toast.setToSuccess({
         titleOverride: listeningModeHud(confirmedReport.state),
       });
-      await recordListeningModeChange(confirmedReport);
+      return createListeningModeChange(confirmedReport);
     } catch (error) {
       const carriedReport = extractConfirmedStateReportFromError(error, PodsControlCli.extractListeningModeReport);
       await publishListeningModeSubtitle(carriedReport?.state ?? null, revision);
       await showCycleFailure(toast, error);
-      if (carriedReport) await recordListeningModeChange(carriedReport);
+      return carriedReport && createListeningModeChange(carriedReport);
     }
   };
 

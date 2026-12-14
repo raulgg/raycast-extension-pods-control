@@ -1,6 +1,6 @@
 # Pods Control Changelog
 
-## [Choose the audio output when several devices are connected] - {PR_MERGE_DATE}
+## [Use the audio output when several devices are connected] - {PR_MERGE_DATE}
 
 - With several AirPods or Beats connected, Refresh Pods Status and the Pods Status widget show the one that is the audio output. Multiple devices now appears only when none of them is
 - Fix the Pods Status widget briefly showing — for one feature after you change the other on a newly connected device

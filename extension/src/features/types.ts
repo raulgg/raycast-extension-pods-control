@@ -14,7 +14,7 @@ export function isConversationAwarenessState(value: unknown): value is Conversat
   return (CONVERSATION_AWARENESS_STATES as readonly unknown[]).includes(value);
 }
 
-export interface StatusSnapshot {
+export interface ConfirmedStates {
   listeningMode: ListeningModes | null;
   conversationAwareness: ConversationAwarenessState | null;
 }

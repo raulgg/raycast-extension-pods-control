@@ -62,6 +62,12 @@ function stubFailedStatusRead(reason: unknown): void {
 
 const CONFIRMED_STATUS = createConfirmedDeviceStatus("noise-cancellation", "on");
 
+const STATUS_WITHOUT_AUDIO_OUTPUT: DeviceStatus = {
+  ...CONFIRMED_STATUS,
+  isConfirmedAudioOutput: false,
+  conversationAwareness: { outcome: "unavailable" },
+};
+
 test.skipIf(process.platform !== "darwin")(
   "reads the device once and dispatches validated subtitle-only contexts",
   async () => {
@@ -71,7 +77,7 @@ test.skipIf(process.platform !== "darwin")(
     const result = await refreshStatus();
 
     expect(result).toEqual({
-      deviceStatus: { status: "fulfilled", value: CONFIRMED_STATUS },
+      settledDeviceStatus: { status: "fulfilled", value: CONFIRMED_STATUS },
       subtitleDispatch: {
         listeningMode: { status: "fulfilled", value: undefined },
         conversationAwareness: { status: "fulfilled", value: undefined },
@@ -125,7 +131,7 @@ test.skipIf(process.platform !== "darwin").each([
 
   const result = await refreshStatus();
 
-  expect(result.deviceStatus).toEqual({ status: "fulfilled", value: CONFIRMED_STATUS });
+  expect(result.settledDeviceStatus).toEqual({ status: "fulfilled", value: CONFIRMED_STATUS });
   expect(result.subtitleDispatch).toEqual({
     listeningMode: listeningFails
       ? { status: "rejected", reason: listeningError }
@@ -201,7 +207,7 @@ test.skipIf(process.platform !== "darwin")(
   "publishes only the listening mode when the device isn't the audio output",
   async () => {
     using supportDirectory = createSupportDirectory();
-    stubDeviceStatus({ ...CONFIRMED_STATUS, conversationAwareness: { outcome: "unavailable" } });
+    stubDeviceStatus(STATUS_WITHOUT_AUDIO_OUTPUT);
 
     await refreshStatus();
 
@@ -389,7 +395,7 @@ test.skipIf(process.platform !== "darwin")(
   "reports a success when the listening mode is confirmed and the device isn't the audio output",
   async () => {
     using supportDirectory = createSupportDirectory();
-    stubDeviceStatus({ ...CONFIRMED_STATUS, conversationAwareness: { outcome: "unavailable" } });
+    stubDeviceStatus(STATUS_WITHOUT_AUDIO_OUTPUT);
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
@@ -400,6 +406,28 @@ test.skipIf(process.platform !== "darwin")(
     expect(toast.title).toBe("Status read");
     expect(toast.message).toBe("Listening Mode: Noise Cancellation ●");
     expect(toast.primaryAction).toBeUndefined();
+  },
+);
+
+test.skipIf(process.platform !== "darwin")(
+  "reports a partial status when Conversation Awareness is unavailable on the audio output",
+  async () => {
+    using supportDirectory = createSupportDirectory();
+    stubDeviceStatus({
+      ...CONFIRMED_STATUS,
+      isConfirmedAudioOutput: true,
+      conversationAwareness: { outcome: "unavailable" },
+    });
+    const toast = makeToast();
+    mockShowToast.mockResolvedValueOnce(toast);
+
+    await runStatusRefresh({ showFeedback: true });
+
+    expect(toast.style).toBe(Toast.Style.Failure);
+    expect(toast.title).toBe("Status partially read");
+    expect(toast.message).toBe(
+      "Listening Mode: Noise Cancellation ● · Conversation Awareness: This feature is unavailable on your AirPods or Beats right now.",
+    );
   },
 );
 
@@ -448,6 +476,7 @@ test.skipIf(process.platform !== "darwin")(
     using supportDirectory = createSupportDirectory();
     stubDeviceStatus({
       deviceName: "AirPods Pro",
+      isConfirmedAudioOutput: true,
       listeningMode: { outcome: "unavailable" },
       conversationAwareness: { outcome: "not-supported" },
     });
@@ -495,6 +524,7 @@ test.skipIf(process.platform !== "darwin").each([
     stub: () =>
       stubDeviceStatus({
         deviceName: "AirPods Pro",
+        isConfirmedAudioOutput: true,
         listeningMode: { outcome: "unavailable" },
         conversationAwareness: { outcome: "unavailable" },
       }),
@@ -584,10 +614,7 @@ test.skipIf(process.platform !== "darwin")(
   "the card shows the listening mode and Unavailable when the device isn't the audio output",
   async () => {
     using supportDirectory = createSupportDirectory();
-    stubDeviceStatus({
-      ...createConfirmedDeviceStatus("transparency", "on"),
-      conversationAwareness: { outcome: "unavailable" },
-    });
+    stubDeviceStatus(STATUS_WITHOUT_AUDIO_OUTPUT);
 
     await refreshStatus();
 
@@ -595,7 +622,7 @@ test.skipIf(process.platform !== "darwin")(
       kind: "rows",
       deviceRow: { text: "AirPods Pro" },
       featureRows: [
-        { id: "listening-mode", text: "Transparency ○" },
+        { id: "listening-mode", text: "Noise Cancellation ●" },
         {
           id: "conversation-awareness",
           text: "Unavailable",

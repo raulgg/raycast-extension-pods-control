@@ -71,13 +71,16 @@ export async function resetStatusSubtitles(): Promise<void> {
   }
 }
 
-async function publishStatusSubtitle(deviceStatus: SettledDeviceStatus, revision: SubtitleRevision): Promise<void> {
-  const subtitle = formatStatusSubtitle(selectConfirmedStates(deviceStatus));
+async function publishStatusSubtitle(
+  settledDeviceStatus: SettledDeviceStatus,
+  revision: SubtitleRevision,
+): Promise<void> {
+  const subtitle = formatStatusSubtitle(selectConfirmedStates(settledDeviceStatus));
   if (subtitle) {
     await publishCommandSubtitle(subtitle, { channel: "status", revision });
-  } else if (isNotConnected(deviceStatus)) {
+  } else if (isNotConnected(settledDeviceStatus)) {
     await publishCommandSubtitle("Not connected", { channel: "status", revision });
-  } else if (hasUnavailableFeature(deviceStatus)) {
+  } else if (hasUnavailableFeature(settledDeviceStatus)) {
     await resetCommandSubtitle({ channel: "status", revision });
   }
   // A transient failure is not evidence that the last confirmed state changed.
@@ -86,24 +89,24 @@ async function publishStatusSubtitle(deviceStatus: SettledDeviceStatus, revision
 export async function refreshStatus(): Promise<StatusRefreshResult> {
   try {
     return await withSubtitleSnapshotOperation(async (revision) => {
-      const [deviceStatus] = await Promise.allSettled([PodsControlCli.getDeviceStatus()]);
-      recordDeviceStatus(deviceStatus);
+      const [settledDeviceStatus] = await Promise.allSettled([PodsControlCli.getDeviceStatus()]);
+      recordDeviceStatus(settledDeviceStatus);
 
-      await publishStatusSubtitle(deviceStatus, revision);
+      await publishStatusSubtitle(settledDeviceStatus, revision);
 
-      const { listeningMode, conversationAwareness } = selectConfirmedStates(deviceStatus);
+      const { listeningMode, conversationAwareness } = selectConfirmedStates(settledDeviceStatus);
       const subtitleDispatch = await dispatchSubtitleRefreshes(
         listeningMode,
         conversationAwareness,
         revision,
         revision,
       );
-      return { deviceStatus, subtitleDispatch };
+      return { settledDeviceStatus, subtitleDispatch };
     });
   } catch (reason) {
     // Omit the revision so the feature commands read again instead of clearing their subtitles.
     const subtitleDispatch = await dispatchSubtitleRefreshes(null, null);
-    return { deviceStatus: { status: "rejected", reason }, subtitleDispatch };
+    return { settledDeviceStatus: { status: "rejected", reason }, subtitleDispatch };
   }
 }
 
