@@ -239,6 +239,19 @@ test.each([
   expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("not-connected");
 });
 
+test("Conversation Awareness no-device is Not connected when only an earlier read confirmed the listening mode", () => {
+  using support = createSupportDirectory();
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
+  });
+
+  recordSettledConfirmedStateReports({
+    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
+  });
+
+  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("not-connected");
+});
+
 test("Conversation Awareness ambiguous-device stays Multiple devices connected beside a confirmed listening mode", () => {
   using support = createSupportDirectory();
 

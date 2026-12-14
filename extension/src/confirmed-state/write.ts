@@ -99,17 +99,6 @@ function createNextFeatureRecord<State>(
 }
 
 // The CLI also reports no-device for Conversation Awareness when the connected device isn't the audio output.
-function isNoDeviceContradictedByConfirmedListeningMode(
-  conversationAwareness: SettledConfirmedStateReport<ConversationAwarenessState>,
-  listeningMode: SettledConfirmedStateReport<ListeningModes> | undefined,
-): boolean {
-  return (
-    conversationAwareness.status === "rejected" &&
-    classifyReadError(conversationAwareness.reason) === "not-connected" &&
-    listeningMode?.status === "fulfilled"
-  );
-}
-
 function createNextConversationAwarenessRecord(
   previousRecord: FeatureRecord<ConversationAwarenessState> | null,
   conversationAwareness: SettledConfirmedStateReport<ConversationAwarenessState>,
@@ -117,9 +106,9 @@ function createNextConversationAwarenessRecord(
   readFinishedAtEpochMilliseconds: number,
 ): FeatureRecord<ConversationAwarenessState> {
   const nextRecord = createNextFeatureRecord(previousRecord, conversationAwareness, readFinishedAtEpochMilliseconds);
-  return isNoDeviceContradictedByConfirmedListeningMode(conversationAwareness, listeningMode)
-    ? { ...nextRecord, latestReadOutcome: "unavailable" }
-    : nextRecord;
+  const isNotConnectedContradictedByListeningMode =
+    nextRecord.latestReadOutcome === "not-connected" && listeningMode?.status === "fulfilled";
+  return isNotConnectedContradictedByListeningMode ? { ...nextRecord, latestReadOutcome: "unavailable" } : nextRecord;
 }
 
 function writeConfirmedStateStore(store: ConfirmedStateStore): void {
