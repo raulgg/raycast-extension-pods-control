@@ -2,276 +2,172 @@ import { mkdirSync, readdirSync } from "fs";
 import { join } from "path";
 import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../console";
+import { createConfirmedDeviceStatus } from "../fixtures/device-status";
 import { fakeTimers } from "../fixtures/fake-timers";
 import { createSupportDirectory } from "../fixtures/support-directory";
 import { CliError, type CliErrorCode } from "@/cli/errors";
-import { readConfirmedStateStore } from "@/confirmed-state/read";
-import { recordSettledConfirmedStateReports } from "@/confirmed-state/write";
+import { readStatusRecord } from "@/confirmed-state/read";
+import { recordDeviceStatus } from "@/confirmed-state/write";
 
-test("a failed read keeps the last confirmed state and records its outcome and read time", () => {
+test("a read saves one device name, one read time and both features", () => {
   using support = createSupportDirectory();
   using timers = fakeTimers();
   vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "noise-cancellation", deviceName: "AirPods Pro" } },
-  });
-  vi.setSystemTime(new Date("2026-12-11T14:33:00.000Z"));
 
-  recordSettledConfirmedStateReports({ listeningMode: { status: "rejected", reason: new CliError("read-error") } });
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "off") });
 
-  expect(readConfirmedStateStore()).toEqual({
-    listeningMode: {
-      lastConfirmed: { state: "noise-cancellation", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
-      latestReadOutcome: "read-failed",
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: 1_796_999_580_000,
-    },
-    conversationAwareness: null,
-  });
-});
-
-test("a confirmed read clears the outcome of an earlier read", () => {
-  using support = createSupportDirectory();
-  using timers = fakeTimers();
-  vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
-  });
-
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: null } },
-  });
-
-  expect(readConfirmedStateStore().conversationAwareness).toEqual({
-    lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
-    latestReadOutcome: null,
-    deviceName: null,
+  expect(readStatusRecord()).toEqual({
+    deviceName: "AirPods Pro",
+    connectionOutcome: null,
     latestReadFinishedAtEpochMilliseconds: 1_796_999_520_000,
-  });
-});
-
-test("a read that reports no device name keeps the device name of an earlier read", () => {
-  using support = createSupportDirectory();
-  using timers = fakeTimers();
-  vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
-  recordSettledConfirmedStateReports({
-    listeningMode: {
-      status: "rejected",
-      reason: new CliError("unavailable", { result: "error", device: "Beats Fit Pro" }),
-    },
-  });
-
-  recordSettledConfirmedStateReports({ listeningMode: { status: "rejected", reason: new CliError("no-device") } });
-
-  expect(readConfirmedStateStore().listeningMode).toMatchObject({
-    latestReadOutcome: "not-connected",
-    deviceName: "Beats Fit Pro",
-  });
-});
-
-test("a write changes only the features it was given", () => {
-  using support = createSupportDirectory();
-  using timers = fakeTimers();
-  vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
-    conversationAwareness: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
-  });
-  vi.setSystemTime(new Date("2026-12-11T14:33:00.000Z"));
-
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "AirPods Pro" } },
-  });
-
-  expect(readConfirmedStateStore()).toEqual({
     listeningMode: {
       lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: 1_796_999_520_000,
+      latestReadOutcome: "confirmed",
     },
     conversationAwareness: {
-      lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: 1_796_999_580_000 },
-      latestReadOutcome: null,
+      lastConfirmed: { state: "off", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
+      latestReadOutcome: "confirmed",
+    },
+  });
+});
+
+test.each(["read-failed", "unavailable"] as const)(
+  "a feature whose read is %s keeps its last confirmed state beside a confirmed feature",
+  (outcome) => {
+    using support = createSupportDirectory();
+    using timers = fakeTimers();
+    vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
+    recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
+    vi.setSystemTime(new Date("2026-12-11T14:33:00.000Z"));
+
+    recordDeviceStatus({
+      status: "fulfilled",
+      value: { ...createConfirmedDeviceStatus("adaptive", "on"), conversationAwareness: { outcome } },
+    });
+
+    expect(readStatusRecord()).toEqual({
       deviceName: "AirPods Pro",
+      connectionOutcome: null,
       latestReadFinishedAtEpochMilliseconds: 1_796_999_580_000,
-    },
-  });
-});
+      listeningMode: {
+        lastConfirmed: { state: "adaptive", confirmedAtEpochMilliseconds: 1_796_999_580_000 },
+        latestReadOutcome: "confirmed",
+      },
+      conversationAwareness: {
+        lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
+        latestReadOutcome: outcome,
+      },
+    });
+  },
+);
 
-test("a failed read that names another device discards the last confirmed state", () => {
-  using support = createSupportDirectory();
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
-  });
-
-  recordSettledConfirmedStateReports({
-    listeningMode: {
-      status: "rejected",
-      reason: new CliError("read-error", { result: "error", device: "Beats Fit Pro" }),
-    },
-  });
-
-  expect(readConfirmedStateStore().listeningMode).toMatchObject({
-    lastConfirmed: null,
-    latestReadOutcome: "read-failed",
-    deviceName: "Beats Fit Pro",
-  });
-});
-
-test("a confirmed state for another device discards the other feature's record", () => {
-  using support = createSupportDirectory();
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
-    conversationAwareness: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
-  });
-
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "Beats Fit Pro" } },
-  });
-
-  expect(readConfirmedStateStore()).toMatchObject({
-    listeningMode: null,
-    conversationAwareness: { lastConfirmed: { state: "on" }, deviceName: "Beats Fit Pro" },
-  });
-});
-
-test("a status refresh that confirms one feature for another device discards the last confirmed state of a feature that timed out", () => {
-  using support = createSupportDirectory();
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
-    conversationAwareness: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
-  });
-
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "rejected", reason: new Error("timeout") },
-    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "Beats Fit Pro" } },
-  });
-
-  expect(readConfirmedStateStore()).toMatchObject({
-    listeningMode: { lastConfirmed: null, latestReadOutcome: "read-failed", deviceName: null },
-    conversationAwareness: { lastConfirmed: { state: "on" }, deviceName: "Beats Fit Pro" },
-  });
-});
-
-test("a read that names a device keeps a record without a device name", () => {
-  using support = createSupportDirectory();
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: null } },
-  });
-
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "Beats Fit Pro" } },
-  });
-
-  expect(readConfirmedStateStore().listeningMode?.lastConfirmed?.state).toBe("transparency");
-});
-
-test.each<{ name: string; reason: unknown; outcome: string }>([
-  { name: "no-device as Not connected", reason: new CliError("no-device"), outcome: "not-connected" },
+test.each<{ name: string; reason: unknown; connectionOutcome: string | null; featureOutcome: string }>([
+  {
+    name: "no-device as Not connected",
+    reason: new CliError("no-device"),
+    connectionOutcome: "not-connected",
+    featureOutcome: "read-failed",
+  },
   {
     name: "ambiguous-device as Multiple devices connected",
     reason: new CliError("ambiguous-device"),
-    outcome: "multiple-devices-connected",
-  },
-  { name: "unavailable as Unavailable", reason: new CliError("unavailable"), outcome: "unavailable" },
-  { name: "unsupported as not Supported", reason: new CliError("unsupported"), outcome: "not-supported" },
-  ...(["read-error", "state-uncertain", "invalid-response", "not-installed", "unknown"] as CliErrorCode[]).map(
-    (code) => ({ name: `${code} as a failed read`, reason: new CliError(code), outcome: "read-failed" }),
-  ),
-  { name: "an error that is not a CLI error as a failed read", reason: new Error("timeout"), outcome: "read-failed" },
-])("records $name", ({ reason, outcome }) => {
-  using support = createSupportDirectory();
-
-  recordSettledConfirmedStateReports({ listeningMode: { status: "rejected", reason } });
-
-  expect(readConfirmedStateStore().listeningMode?.latestReadOutcome).toBe(outcome);
-});
-
-test("Conversation Awareness is Unavailable when no-device accompanies a confirmed listening mode", () => {
-  using support = createSupportDirectory();
-  using timers = fakeTimers();
-  vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
-    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "AirPods Pro" } },
-  });
-  vi.setSystemTime(new Date("2026-12-11T14:33:00.000Z"));
-
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
-    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
-  });
-
-  expect(readConfirmedStateStore()).toEqual({
-    listeningMode: {
-      lastConfirmed: { state: "adaptive", confirmedAtEpochMilliseconds: 1_796_999_580_000 },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: 1_796_999_580_000,
-    },
-    conversationAwareness: {
-      lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
-      latestReadOutcome: "unavailable",
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: 1_796_999_580_000,
-    },
-  });
-});
-
-test.each([
-  {
-    name: "the listening mode read also returns no-device",
-    listeningModeReason: new CliError("no-device"),
+    connectionOutcome: "multiple-devices-connected",
+    featureOutcome: "read-failed",
   },
   {
-    name: "the listening mode read fails",
-    listeningModeReason: new CliError("read-error"),
+    name: "unavailable as both features Unavailable",
+    reason: new CliError("unavailable"),
+    connectionOutcome: null,
+    featureOutcome: "unavailable",
   },
-])("Conversation Awareness no-device is Not connected when $name", ({ listeningModeReason }) => {
+  ...(["read-error", "invalid-response", "not-installed", "unknown"] as CliErrorCode[]).map((code) => ({
+    name: `${code} as a failed read of both features`,
+    reason: new CliError(code),
+    connectionOutcome: null,
+    featureOutcome: "read-failed",
+  })),
+  {
+    name: "an error that is not a CLI error as a failed read of both features",
+    reason: new Error("timeout"),
+    connectionOutcome: null,
+    featureOutcome: "read-failed",
+  },
+])("records $name and keeps the last confirmed states", ({ reason, connectionOutcome, featureOutcome }) => {
   using support = createSupportDirectory();
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
 
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "rejected", reason: listeningModeReason },
-    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
+  recordDeviceStatus({ status: "rejected", reason });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "AirPods Pro",
+    connectionOutcome,
+    listeningMode: { lastConfirmed: { state: "transparency" }, latestReadOutcome: featureOutcome },
+    conversationAwareness: { lastConfirmed: { state: "on" }, latestReadOutcome: featureOutcome },
   });
-
-  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("not-connected");
 });
 
-test("Conversation Awareness no-device is Not connected when only an earlier read confirmed the listening mode", () => {
+test("a failed first read records that nothing was confirmed", () => {
   using support = createSupportDirectory();
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
-  });
 
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
-  });
+  recordDeviceStatus({ status: "rejected", reason: new CliError("read-error") });
 
-  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("not-connected");
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: null,
+    connectionOutcome: null,
+    listeningMode: { lastConfirmed: null, latestReadOutcome: "read-failed" },
+    conversationAwareness: { lastConfirmed: null, latestReadOutcome: "read-failed" },
+  });
 });
 
-test("Conversation Awareness ambiguous-device stays Multiple devices connected beside a confirmed listening mode", () => {
+test("a read of a device clears an earlier Not connected", () => {
   using support = createSupportDirectory();
+  recordDeviceStatus({ status: "rejected", reason: new CliError("no-device") });
 
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
-    conversationAwareness: { status: "rejected", reason: new CliError("ambiguous-device") },
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
+
+  expect(readStatusRecord()?.connectionOutcome).toBeNull();
+});
+
+test("a read of another device drops the last confirmed states of the old one", () => {
+  using support = createSupportDirectory();
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "off") });
+
+  recordDeviceStatus({
+    status: "fulfilled",
+    value: {
+      deviceName: "Beats Fit Pro",
+      listeningMode: { outcome: "read-failed" },
+      conversationAwareness: { outcome: "unavailable" },
+    },
   });
 
-  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("multiple-devices-connected");
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "Beats Fit Pro",
+    listeningMode: { lastConfirmed: null, latestReadOutcome: "read-failed" },
+    conversationAwareness: { lastConfirmed: null, latestReadOutcome: "unavailable" },
+  });
+});
+
+test("a failed read keeps a feature the device doesn't support as not Supported", () => {
+  using support = createSupportDirectory();
+  recordDeviceStatus({
+    status: "fulfilled",
+    value: {
+      ...createConfirmedDeviceStatus("transparency", "on"),
+      conversationAwareness: { outcome: "not-supported" },
+    },
+  });
+
+  recordDeviceStatus({ status: "rejected", reason: new CliError("read-error") });
+
+  expect(readStatusRecord()?.conversationAwareness.latestReadOutcome).toBe("not-supported");
 });
 
 test("a write leaves no temporary file behind", () => {
   using support = createSupportDirectory();
 
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
-  });
-  recordSettledConfirmedStateReports({
-    conversationAwareness: { status: "rejected", reason: new CliError("unavailable") },
-  });
+  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("off", "on") });
+  recordDeviceStatus({ status: "rejected", reason: new CliError("unavailable") });
 
   expect(readdirSync(support.path)).toEqual(["confirmed-state.json"]);
 });
@@ -280,16 +176,13 @@ test("a failed write is logged and never throws", () => {
   using support = createSupportDirectory();
   mkdirSync(join(support.path, "confirmed-state.json"));
   expectConsoleError(
-    "Failed to record the last confirmed state",
+    "Failed to save the status record",
     expect.objectContaining({ code: "EISDIR", syscall: "rename" }),
   );
 
-  const recordReads = () =>
-    recordSettledConfirmedStateReports({
-      listeningMode: { status: "fulfilled", value: { state: "off", deviceName: "AirPods Pro" } },
-    });
+  const recordRead = () => recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("off", "on") });
 
-  expect(recordReads).not.toThrow();
-  expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
+  expect(recordRead).not.toThrow();
+  expect(readStatusRecord()).toBeNull();
   expect(readdirSync(support.path)).toEqual(["confirmed-state.json"]);
 });

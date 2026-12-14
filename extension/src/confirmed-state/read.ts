@@ -1,14 +1,11 @@
 import { readFileSync } from "fs";
-import { confirmedStateFilePath, parseConfirmedStateStore, type ConfirmedStateStore } from "./format";
+import { confirmedStateFilePath, parseStatusRecord, type StatusRecord } from "./format";
 
-function createUnreadStore(): ConfirmedStateStore {
-  return { listeningMode: null, conversationAwareness: null };
-}
-
-export function readConfirmedStateStore(): ConfirmedStateStore {
+/** Null means nothing has been read yet. */
+export function readStatusRecord(): StatusRecord | null {
   try {
-    return parseConfirmedStateStore(readFileSync(confirmedStateFilePath(), "utf8")) ?? createUnreadStore();
+    return parseStatusRecord(readFileSync(confirmedStateFilePath(), "utf8"));
   } catch {
-    return createUnreadStore();
+    return null;
   }
 }

@@ -5,9 +5,10 @@ import {
   type ListeningModes,
 } from "../features/types";
 import { CliError } from "./errors";
-import { deviceNameFromPayload } from "./protocol";
+import { deviceNameFromPayload, type CliResource } from "./protocol";
 import { runCli } from "./transport";
-import type { CliListeningMode, CliPayload } from "./types";
+import type { DeviceStatus, FeatureReading } from "../features/device-status";
+import type { CliListeningMode, CliPayload, CliStatusDevice } from "./types";
 
 const CLI_MODE_TOKENS: Record<ListeningModes, CliListeningMode> = {
   off: "off",
@@ -27,13 +28,15 @@ function isCliListeningMode(value: string): value is CliListeningMode {
   return Object.hasOwn(EXTENSION_MODES, value);
 }
 
-export function confirmedListeningMode(payload: CliPayload | null): ListeningModes | null {
-  const mode = payload?.listeningMode;
+export function confirmedListeningMode(payload: CliPayload | CliStatusDevice | null): ListeningModes | null {
+  const mode = payload && "listeningMode" in payload ? payload.listeningMode : null;
   return typeof mode === "string" && isCliListeningMode(mode) ? EXTENSION_MODES[mode] : null;
 }
 
-export function confirmedConversationAwareness(payload: CliPayload | null): ConversationAwarenessState | null {
-  const state = payload?.conversationAwareness;
+export function confirmedConversationAwareness(
+  payload: CliPayload | CliStatusDevice | null,
+): ConversationAwarenessState | null {
+  const state = payload && "conversationAwareness" in payload ? payload.conversationAwareness : null;
   return isConversationAwarenessState(state) ? state : null;
 }
 
@@ -69,8 +72,37 @@ function requireConversationAwareness(payload: CliPayload): ConfirmedStateReport
   return report;
 }
 
-export async function getListeningMode(): Promise<ConfirmedStateReport<ListeningModes>> {
-  return requireListeningMode(await runCli(["listening-mode", "get"]));
+function chooseDevice(devices: CliStatusDevice[]): CliStatusDevice | undefined {
+  return devices.length === 1 ? devices[0] : devices.find((device) => device.isSelectedAudioOutput === true);
+}
+
+function createFeatureReading<State>(
+  device: CliStatusDevice,
+  feature: CliResource,
+  confirmedState: State | null,
+): FeatureReading<State> {
+  if (confirmedState !== null) return { outcome: "confirmed", state: confirmedState };
+  if (device[feature] === undefined) return { outcome: "not-supported" };
+  const isUnavailable = device[feature] === null && device.errors?.[feature] === undefined;
+  return { outcome: isUnavailable ? "unavailable" : "read-failed" };
+}
+
+export async function getDeviceStatus(): Promise<DeviceStatus> {
+  const payload = await runCli(["status"]);
+  if (!("devices" in payload)) throw new CliError("invalid-response", payload);
+
+  const device = chooseDevice(payload.devices);
+  if (!device) throw new CliError("ambiguous-device", payload);
+
+  return {
+    deviceName: device.device,
+    listeningMode: createFeatureReading(device, "listeningMode", confirmedListeningMode(device)),
+    conversationAwareness: createFeatureReading(
+      device,
+      "conversationAwareness",
+      confirmedConversationAwareness(device),
+    ),
+  };
 }
 
 export async function setListeningMode(mode: ListeningModes): Promise<ConfirmedStateReport<ListeningModes>> {
@@ -99,7 +131,7 @@ export async function cycleListeningMode(modes?: ListeningModes[]): Promise<Conf
 
 export async function getConversationAwareness(): Promise<ConfirmedStateReport<ConversationAwarenessState>> {
   const payload = await runCli(["conversation-awareness", "get"]);
-  if (payload.conversationAwareness === null) {
+  if ("conversationAwareness" in payload && payload.conversationAwareness === null) {
     throw new CliError("unsupported", payload);
   }
   return requireConversationAwareness(payload);

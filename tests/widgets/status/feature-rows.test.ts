@@ -1,17 +1,16 @@
 import { expect, test, vi } from "vitest";
-import {
-  createConfirmedRecord,
-  createConfirmedStateStore,
-  createUnconfirmedRecord,
-} from "../../fixtures/confirmed-state-store";
-import { NOW_EPOCH_MILLISECONDS, calculateEpochMillisecondsSecondsAgo } from "../../fixtures/fixed-clock";
+import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
+import { createConfirmedFeature, createStatusRecord, createUnconfirmedFeature } from "../../fixtures/status-record";
 import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
 test.each([
   {
     name: "both features were confirmed by their latest reads",
-    givenStore: () =>
-      createConfirmedStateStore(createConfirmedRecord("noise-cancellation", 30), createConfirmedRecord("on", 30)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createConfirmedFeature("noise-cancellation"),
+        conversationAwareness: createConfirmedFeature("on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       {
@@ -36,11 +35,11 @@ test.each([
   },
   {
     name: "Listening Mode's latest read failed after a confirmed state",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("read-failed", 30, "transparency"),
-        createConfirmedRecord("off", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("read-failed", "transparency"),
+        conversationAwareness: createConfirmedFeature("off"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       {
@@ -65,8 +64,11 @@ test.each([
   },
   {
     name: "Listening Mode's latest read failed with nothing confirmed before",
-    givenStore: () =>
-      createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createConfirmedRecord("on", 30)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("read-failed"),
+        conversationAwareness: createConfirmedFeature("on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       { id: "listening-mode", text: "—", hasClock: false, actions: ["refresh-pods-status"] },
@@ -81,11 +83,11 @@ test.each([
   },
   {
     name: "Listening Mode is Unavailable and Conversation Awareness was confirmed",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("unavailable", 30, "transparency"),
-        createConfirmedRecord("on", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("unavailable", "transparency"),
+        conversationAwareness: createConfirmedFeature("on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       { id: "listening-mode", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
@@ -100,11 +102,11 @@ test.each([
   },
   {
     name: "Conversation Awareness is Unavailable after a confirmed state",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createConfirmedRecord("adaptive", 30),
-        createUnconfirmedRecord("unavailable", 30, "on"),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createConfirmedFeature("adaptive"),
+        conversationAwareness: createUnconfirmedFeature("unavailable", "on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       {
@@ -119,11 +121,11 @@ test.each([
   },
   {
     name: "both features are Unavailable",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("unavailable", 30, "transparency"),
-        createUnconfirmedRecord("unavailable", 30, "on"),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("unavailable", "transparency"),
+        conversationAwareness: createUnconfirmedFeature("unavailable", "on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       { id: "listening-mode", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
@@ -133,11 +135,11 @@ test.each([
   },
   {
     name: "Conversation Awareness is not Supported",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createConfirmedRecord("transparency", 30),
-        createUnconfirmedRecord("not-supported", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createConfirmedFeature("transparency"),
+        conversationAwareness: createUnconfirmedFeature("not-supported"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       {
@@ -151,11 +153,11 @@ test.each([
   },
   {
     name: "Listening Mode is Unavailable and Conversation Awareness is not Supported",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("unavailable", 30),
-        createUnconfirmedRecord("not-supported", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("unavailable"),
+        conversationAwareness: createUnconfirmedFeature("not-supported"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       { id: "listening-mode", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
@@ -164,8 +166,11 @@ test.each([
   },
   {
     name: "Listening Mode is not Supported",
-    givenStore: () =>
-      createConfirmedStateStore(createUnconfirmedRecord("not-supported", 30), createConfirmedRecord("on", 30)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("not-supported"),
+        conversationAwareness: createConfirmedFeature("on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       {
@@ -179,11 +184,11 @@ test.each([
   },
   {
     name: "Listening Mode is not Supported and Conversation Awareness is Unavailable",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("not-supported", 30),
-        createUnconfirmedRecord("unavailable", 30, "on"),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("not-supported"),
+        conversationAwareness: createUnconfirmedFeature("unavailable", "on"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       { id: "conversation-awareness", text: "Unavailable", hasClock: false, actions: ["refresh-pods-status"] },
@@ -191,8 +196,12 @@ test.each([
     expectedCardActions: ["refresh-pods-status", "open-bluetooth-settings"],
   },
   {
-    name: "Conversation Awareness was never read",
-    givenStore: () => createConfirmedStateStore(createConfirmedRecord("off", 30), null),
+    name: "Conversation Awareness has no confirmed state yet",
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createConfirmedFeature("off"),
+        conversationAwareness: createUnconfirmedFeature("read-failed"),
+      }),
     isRefreshPodsStatusTurnedOff: false,
     expectedFeatureRows: [
       {
@@ -206,57 +215,13 @@ test.each([
     expectedCardActions: ["cycle-listening-mode", "refresh-pods-status", "open-bluetooth-settings"],
   },
   {
-    name: "Not connected is older than the other feature's confirmed read",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("not-connected", 60, "transparency"),
-        createConfirmedRecord("on", 30),
-      ),
-    isRefreshPodsStatusTurnedOff: false,
-    expectedFeatureRows: [
-      {
-        id: "listening-mode",
-        text: "Transparency ○",
-        hasClock: true,
-        actions: ["cycle-listening-mode", "refresh-pods-status"],
-      },
-      {
-        id: "conversation-awareness",
-        text: "On ●",
-        hasClock: false,
-        actions: ["toggle-conversation-awareness", "refresh-pods-status"],
-      },
-    ],
-    expectedCardActions: [
-      "cycle-listening-mode",
-      "toggle-conversation-awareness",
-      "refresh-pods-status",
-      "open-bluetooth-settings",
-    ],
-  },
-  {
-    name: "Multiple devices connected with nothing confirmed is older than the other feature's confirmed read",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("multiple-devices-connected", 60),
-        createConfirmedRecord("on", 30),
-      ),
-    isRefreshPodsStatusTurnedOff: false,
-    expectedFeatureRows: [
-      { id: "listening-mode", text: "—", hasClock: false, actions: ["refresh-pods-status"] },
-      {
-        id: "conversation-awareness",
-        text: "On ●",
-        hasClock: false,
-        actions: ["toggle-conversation-awareness", "refresh-pods-status"],
-      },
-    ],
-    expectedCardActions: ["refresh-pods-status", "toggle-conversation-awareness", "open-bluetooth-settings"],
-  },
-  {
     name: "Refresh Pods Status is turned off and the latest read finished 9.999 s ago",
-    givenStore: () =>
-      createConfirmedStateStore(createConfirmedRecord("transparency", 9.999), createConfirmedRecord("on", 9.999)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        readFinishedSecondsAgo: 9.999,
+        listeningMode: createConfirmedFeature("transparency", 9.999),
+        conversationAwareness: createConfirmedFeature("on", 9.999),
+      }),
     isRefreshPodsStatusTurnedOff: true,
     expectedFeatureRows: [
       {
@@ -281,8 +246,12 @@ test.each([
   },
   {
     name: "Refresh Pods Status is turned off and the latest read finished 10 s ago",
-    givenStore: () =>
-      createConfirmedStateStore(createConfirmedRecord("transparency", 10), createConfirmedRecord("on", 10)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        readFinishedSecondsAgo: 10,
+        listeningMode: createConfirmedFeature("transparency", 10),
+        conversationAwareness: createConfirmedFeature("on", 10),
+      }),
     isRefreshPodsStatusTurnedOff: true,
     expectedFeatureRows: [
       {
@@ -295,32 +264,6 @@ test.each([
         id: "conversation-awareness",
         text: "On ●",
         hasClock: true,
-        actions: ["toggle-conversation-awareness", "open-extension-settings"],
-      },
-    ],
-    expectedCardActions: [
-      "cycle-listening-mode",
-      "toggle-conversation-awareness",
-      "open-extension-settings",
-      "open-bluetooth-settings",
-    ],
-  },
-  {
-    name: "Refresh Pods Status is turned off and only the other feature's read finished less than 10 s ago",
-    givenStore: () =>
-      createConfirmedStateStore(createConfirmedRecord("transparency", 60), createConfirmedRecord("on", 5)),
-    isRefreshPodsStatusTurnedOff: true,
-    expectedFeatureRows: [
-      {
-        id: "listening-mode",
-        text: "Transparency ○",
-        hasClock: false,
-        actions: ["cycle-listening-mode", "open-extension-settings"],
-      },
-      {
-        id: "conversation-awareness",
-        text: "On ●",
-        hasClock: false,
         actions: ["toggle-conversation-awareness", "open-extension-settings"],
       },
     ],
@@ -333,8 +276,12 @@ test.each([
   },
   {
     name: "Refresh Pods Status is turned off and a feature row has no value",
-    givenStore: () =>
-      createConfirmedStateStore(createConfirmedRecord("transparency", 60), createUnconfirmedRecord("read-failed", 60)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        readFinishedSecondsAgo: 60,
+        listeningMode: createConfirmedFeature("transparency", 60),
+        conversationAwareness: createUnconfirmedFeature("read-failed"),
+      }),
     isRefreshPodsStatusTurnedOff: true,
     expectedFeatureRows: [
       {
@@ -349,12 +296,12 @@ test.each([
   },
 ])(
   "shows each feature row when $name",
-  ({ givenStore, isRefreshPodsStatusTurnedOff, expectedFeatureRows, expectedCardActions }) => {
-    const confirmedStateStore = givenStore();
+  ({ givenStatusRecord, isRefreshPodsStatusTurnedOff, expectedFeatureRows, expectedCardActions }) => {
+    const statusRecord = givenStatusRecord();
 
     const card = mapConfirmedStateToCard({
       isStatusRefreshRequestPending: false,
-      store: confirmedStateStore,
+      statusRecord,
       isCliInstalled: true,
       isRefreshPodsStatusTurnedOff,
       nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,
@@ -383,19 +330,13 @@ test("the clock's tooltip gives the time the value was confirmed", () => {
   ) {
     return formatLocaleTime.call(this, locales ?? "en-GB", { ...options, timeZone: "UTC" });
   });
-  const confirmedStateStore = createConfirmedStateStore(
-    {
-      lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: calculateEpochMillisecondsSecondsAgo(300) },
-      latestReadOutcome: "read-failed",
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: calculateEpochMillisecondsSecondsAgo(30),
-    },
-    createConfirmedRecord("on", 30),
-  );
+  const statusRecord = createStatusRecord({
+    listeningMode: createUnconfirmedFeature("read-failed", "transparency", 300),
+  });
 
   const card = mapConfirmedStateToCard({
     isStatusRefreshRequestPending: false,
-    store: confirmedStateStore,
+    statusRecord,
     isCliInstalled: true,
     isRefreshPodsStatusTurnedOff: false,
     nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,

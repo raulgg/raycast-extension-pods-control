@@ -9,7 +9,7 @@ import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
 import { createSupportDirectory } from "../../fixtures/support-directory";
-import type { ConfirmedStateStore } from "@/confirmed-state/format";
+import type { StatusRecord } from "@/confirmed-state/format";
 import type * as RaycastApi from "@raycast/api";
 import type * as Fs from "fs";
 import { isCliInstalled } from "@/cli/discovery";
@@ -38,29 +38,28 @@ vi.mock("@raycast/api", async (importOriginal) => {
 const AN_HOUR_AGO_EPOCH_MILLISECONDS = Date.now() - 3_600_000;
 const EXTENSION_ASSETS_PATH = join(__dirname, "../../../extension/assets");
 
-function writeStore(supportPath: string, store: ConfirmedStateStore) {
-  writeFileSync(join(supportPath, "confirmed-state.json"), JSON.stringify({ formatVersion: 1, ...store }));
+function writeStatusRecord(supportPath: string, statusRecord: StatusRecord) {
+  writeFileSync(join(supportPath, "confirmed-state.json"), JSON.stringify({ formatVersion: 2, ...statusRecord }));
 }
 
-function confirmedStore(
+function createConfirmedStatusRecord(
   listeningMode: "transparency" | "noise-cancellation",
   conversationAwareness: "on" | "off",
   confirmedAt = AN_HOUR_AGO_EPOCH_MILLISECONDS,
-) {
+): StatusRecord {
   return {
+    deviceName: "AirPods Pro",
+    connectionOutcome: null,
+    latestReadFinishedAtEpochMilliseconds: confirmedAt,
     listeningMode: {
       lastConfirmed: { state: listeningMode, confirmedAtEpochMilliseconds: confirmedAt },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: confirmedAt,
+      latestReadOutcome: "confirmed",
     },
     conversationAwareness: {
       lastConfirmed: { state: conversationAwareness, confirmedAtEpochMilliseconds: confirmedAt },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: confirmedAt,
+      latestReadOutcome: "confirmed",
     },
-  } satisfies ConfirmedStateStore;
+  };
 }
 
 // Simulate a write between the initial read and watcher registration.
@@ -150,9 +149,9 @@ function createWidgetView() {
   };
 }
 
-test("shows the store on its first render with isLoading false, then launches Refresh Pods Status", async () => {
+test("shows the status record on its first render with isLoading false, then launches Refresh Pods Status", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   using view = createWidgetView();
@@ -178,7 +177,7 @@ test("shows the store on its first render with isLoading false, then launches Re
 
 test("shows each feature's own icon on its row", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
@@ -192,7 +191,7 @@ test("shows each feature's own icon on its row", async () => {
 
 test("ships an asset file for each feature row's icon", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
@@ -208,15 +207,15 @@ test("ships an asset file for each feature row's icon", async () => {
   expect(assetPaths).toEqual(expect.arrayContaining(featureRowIconSources));
 });
 
-test("re-reads the store when a watch event names its file, and not for another file", async () => {
+test("re-reads the status record when a watch event names its file, and not for another file", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   const folderWatch = stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
   using view = createWidgetView();
   await view.render();
-  writeStore(support.path, confirmedStore("noise-cancellation", "off"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("noise-cancellation", "off"));
 
   await folderWatch.emit("subtitle-metadata.json");
 
@@ -229,33 +228,33 @@ test("re-reads the store when a watch event names its file, and not for another 
   expect(vi.mocked(launchCommand).mock.calls).toEqual([[{ name: "pods-status", type: "background" }]]);
 });
 
-test("renders the card again only when a store write changes what it shows", async () => {
+test("renders the card again only when a write changes what it shows", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   const folderWatch = stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
   using view = createWidgetView();
   await view.render();
   const rendersBeforeWrites = renderWidgetList.mock.calls.length;
-  writeStore(support.path, confirmedStore("transparency", "on", Date.now()));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on", Date.now()));
 
   await folderWatch.emit("confirmed-state.json");
   await folderWatch.emit("confirmed-state.json");
 
   expect(renderWidgetList.mock.calls.length - rendersBeforeWrites).toBe(0);
 
-  writeStore(support.path, confirmedStore("noise-cancellation", "on", Date.now()));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("noise-cancellation", "on", Date.now()));
   await folderWatch.emit("confirmed-state.json");
 
   expect(renderWidgetList.mock.calls.length - rendersBeforeWrites).toBe(1);
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Noise Cancellation ●", "On ●"]);
 });
 
-test("shows a store written between the first render's read and the start of the watch", async () => {
+test("shows a status record written between the first render's read and the start of the watch", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
-  stubFolderWatch(() => writeStore(support.path, confirmedStore("noise-cancellation", "off")));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
+  stubFolderWatch(() => writeStatusRecord(support.path, createConfirmedStatusRecord("noise-cancellation", "off")));
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
   using view = createWidgetView();
@@ -267,7 +266,7 @@ test("shows a store written between the first render's read and the start of the
 
 test("closes the folder watch when the widget refresh ends", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   const folderWatch = stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
@@ -281,7 +280,7 @@ test("closes the folder watch when the widget refresh ends", async () => {
 
 test("offers Open Extension Settings and shows the clock on each feature row after this widget refresh finds Refresh Pods Status turned off", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   const error = new Error("No enabled command: raulg/pods-control/pods-status");
@@ -308,7 +307,7 @@ test("offers Open Extension Settings and shows the clock on each feature row aft
 
 test("a card action launches its control command user-initiated", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(true);
   vi.mocked(launchCommand).mockResolvedValue();
@@ -325,7 +324,7 @@ test("a card action launches its control command user-initiated", async () => {
 
 test("shows the CLI not installed card as rows offering Manage CLI when the CLI is missing", async () => {
   using support = createSupportDirectory();
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   stubFolderWatch();
   vi.mocked(isCliInstalled).mockReturnValue(false);
   vi.mocked(launchCommand).mockResolvedValue();
@@ -370,7 +369,7 @@ test("replaces Couldn't read status with a newer status refresh's read after thi
 
   expect(view.rowIds()).toEqual(["device", "couldnt-read-status", "manage-cli"]);
 
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   await folderWatch.emit("confirmed-state.json");
 
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
@@ -386,7 +385,7 @@ test("shows a read whose watch event has not arrived when the status refresh req
   await view.render();
   renderWidgetList.mockClear();
 
-  writeStore(support.path, confirmedStore("transparency", "on"));
+  writeStatusRecord(support.path, createConfirmedStatusRecord("transparency", "on"));
   await act(async () => launch.resolve());
 
   expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);

@@ -1,5 +1,5 @@
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../../features/presentation";
-import type { ConfirmedStateStore, FeatureRecord } from "../../confirmed-state/format";
+import type { FeatureRecord, StatusRecord } from "../../confirmed-state/format";
 import type { ConversationAwarenessState, ListeningModes } from "../../features/types";
 import type { CardAction, FeatureRow, FeatureRowId } from "./card-model";
 
@@ -11,7 +11,7 @@ const READ_FAILED_REASON = "Couldn't read the latest state";
 export interface FeatureRowCardFacts {
   refreshPodsStatusOrSettingsAction: CardAction;
   isOutdatedWhileRefreshPodsStatusIsTurnedOff: boolean;
-  chosenDeviceName: string | null;
+  deviceName: string | null;
 }
 
 interface FeatureRowDefinition<State> {
@@ -19,7 +19,7 @@ interface FeatureRowDefinition<State> {
   featureName: string;
   controlCommandAction: CardAction;
   formatValue: (state: State) => string;
-  createUnavailableIconTooltip: (chosenDeviceName: string | null) => string;
+  createUnavailableIconTooltip: (deviceName: string | null) => string;
 }
 
 const LISTENING_MODE_ROW_DEFINITION = {
@@ -35,8 +35,8 @@ const CONVERSATION_AWARENESS_ROW_DEFINITION = {
   featureName: "Conversation Awareness",
   controlCommandAction: "toggle-conversation-awareness",
   formatValue: conversationAwarenessSubtitle,
-  createUnavailableIconTooltip: (chosenDeviceName) =>
-    `Conversation Awareness is Unavailable while ${chosenDeviceName ?? "the device"} isn't the audio output.`,
+  createUnavailableIconTooltip: (deviceName) =>
+    `Conversation Awareness is Unavailable while ${deviceName ?? "the device"} isn't the audio output.`,
 } as const satisfies FeatureRowDefinition<ConversationAwarenessState>;
 
 function formatClockTime(epochMilliseconds: number): string {
@@ -69,15 +69,12 @@ function createFeatureRowWithoutControlCommand(
 
 function createFeatureRow<State>(
   definition: FeatureRowDefinition<State>,
-  record: FeatureRecord<State> | null,
+  record: FeatureRecord<State>,
   cardFacts: FeatureRowCardFacts,
 ): FeatureRow | null {
-  if (record === null) {
-    return createFeatureRowWithoutControlCommand(definition.id, NO_VALUE, definition.featureName, cardFacts);
-  }
   if (record.latestReadOutcome === "not-supported") return null;
   if (record.latestReadOutcome === "unavailable") {
-    const iconTooltip = definition.createUnavailableIconTooltip(cardFacts.chosenDeviceName);
+    const iconTooltip = definition.createUnavailableIconTooltip(cardFacts.deviceName);
     return createFeatureRowWithoutControlCommand(definition.id, UNAVAILABLE_VALUE, iconTooltip, cardFacts);
   }
   if (record.lastConfirmed === null) {
@@ -85,8 +82,7 @@ function createFeatureRow<State>(
   }
 
   const { state, confirmedAtEpochMilliseconds } = record.lastConfirmed;
-  // Connection failures that reach this row predate a newer confirmation on the other feature.
-  const hasLatestReadFailed = record.latestReadOutcome !== null;
+  const hasLatestReadFailed = record.latestReadOutcome === "read-failed";
   return {
     id: definition.id,
     text: definition.formatValue(state),
@@ -96,10 +92,13 @@ function createFeatureRow<State>(
   };
 }
 
-export function createFeatureRows(store: ConfirmedStateStore, cardFacts: FeatureRowCardFacts): FeatureRow[] {
+export function createFeatureRows(
+  { listeningMode, conversationAwareness }: StatusRecord,
+  cardFacts: FeatureRowCardFacts,
+): FeatureRow[] {
   return [
-    createFeatureRow(LISTENING_MODE_ROW_DEFINITION, store.listeningMode, cardFacts),
-    createFeatureRow(CONVERSATION_AWARENESS_ROW_DEFINITION, store.conversationAwareness, cardFacts),
+    createFeatureRow(LISTENING_MODE_ROW_DEFINITION, listeningMode, cardFacts),
+    createFeatureRow(CONVERSATION_AWARENESS_ROW_DEFINITION, conversationAwareness, cardFacts),
   ].filter((row): row is FeatureRow => row !== null);
 }
 

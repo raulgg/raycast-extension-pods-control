@@ -30,13 +30,19 @@ flowchart TD
 
 Commands can overlap. `subtitles/` coordinates device operations and publication so a delayed result cannot supersede a newer one.
 
-`confirmed-state/` shares the last confirmed state across launches. The Pods Status widget renders that state and requests work through commands. This keeps device access independent of rendering.
+`confirmed-state/` shares the last confirmed state across launches. It holds one status record: one device name and both features. Every command that reads the device saves the whole record from a single status read, so the features cannot disagree about the device or its connection. `cli/` chooses the device.
+
+A control command reads the status after its change and saves its own confirmed state over that read, because macOS can still report the old one.
+
+The Pods Status widget renders the status record and requests work through commands. This keeps device access independent of rendering.
 
 ```mermaid
 flowchart LR
     Widget[Pods Status widget] -. requests a read .-> Refresh[Status refresh]
-    CLI -->|Device results| Refresh
-    Refresh -->|Record results| Store[(Confirmed state)]
+    CLI -->|Status read| Refresh
+    CLI -->|Change, then status read| Controls[Control commands]
+    Refresh -->|Save| Store[(Status record)]
+    Controls -->|Save| Store
     Store -->|Last confirmed state| Widget
     Refresh -->|Publish| Status[Status subtitle]
     Refresh -->|Results and revision| Commands[Feature commands]

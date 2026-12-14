@@ -1,17 +1,49 @@
 import { launchCommand, LaunchType } from "@raycast/api";
+import { getDeviceStatus } from "../cli/client";
 import { CliError } from "../cli/errors";
 import { type CliPayload } from "../cli/types";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { PODS_STATUS_COMMAND_NAME } from "../commands/names";
+import { recordDeviceStatus } from "../confirmed-state/write";
 import { type ToastManager } from "../feedback/toast-manager";
 import { type SubtitleChannel, withSubtitleOperation } from "../subtitles/coordination";
+import type { DeviceStatus, SettledDeviceStatus } from "../features/device-status";
 import type { ConfirmedStateReport } from "../features/types";
+
+/** The device a change was made on, and only the feature it confirmed. */
+type ConfirmedChange = Pick<DeviceStatus, "deviceName"> & Partial<DeviceStatus>;
 
 export function extractConfirmedStateReportFromError<State>(
   error: unknown,
   buildReport: (payload: CliPayload | null) => ConfirmedStateReport<State> | null,
 ): ConfirmedStateReport<State> | null {
   return error instanceof CliError ? buildReport(error.payload) : null;
+}
+
+function createDeviceStatusAfterChange(
+  confirmedChange: ConfirmedChange,
+  settledDeviceStatus: SettledDeviceStatus,
+): DeviceStatus {
+  if (settledDeviceStatus.status === "rejected") {
+    return {
+      listeningMode: { outcome: "read-failed" },
+      conversationAwareness: { outcome: "read-failed" },
+      ...confirmedChange,
+    };
+  }
+  const deviceStatus = settledDeviceStatus.value;
+  // macOS can report the old state right after a change, and the CLI can name one device in two ways.
+  return deviceStatus.deviceName === confirmedChange.deviceName
+    ? { ...deviceStatus, ...confirmedChange }
+    : deviceStatus;
+}
+
+export async function recordDeviceStatusAfterChange(confirmedChange: ConfirmedChange): Promise<void> {
+  const [settledDeviceStatus] = await Promise.allSettled([getDeviceStatus()]);
+  recordDeviceStatus({
+    status: "fulfilled",
+    value: createDeviceStatusAfterChange(confirmedChange, settledDeviceStatus),
+  });
 }
 
 const OFF_NOT_SET_HINT =

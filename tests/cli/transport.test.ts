@@ -340,3 +340,64 @@ test("throws when the payload reports an error despite a zero exit code", async 
     code: "no-device",
   });
 });
+
+test("returns the devices a status call lists", async () => {
+  installCliAt("/opt/homebrew/bin/pods-control");
+  const response = {
+    devices: [
+      {
+        conversationAwareness: null,
+        device: "My AirPods Pro",
+        errors: { conversationAwareness: "read-error" },
+        isSelectedAudioInput: false,
+        isSelectedAudioOutput: true,
+        leftEarPlacement: "in-ear",
+        listeningMode: "transparency",
+      },
+      { device: "Studio Beats", isSelectedAudioInput: null, isSelectedAudioOutput: null, listeningMode: "adaptive" },
+    ],
+    result: "ok",
+  };
+  mockExecFileResult(null, JSON.stringify(response));
+
+  const payload = await runCli(["status"]);
+
+  expect(payload).toEqual(response);
+});
+
+test.each(["no-device", "unavailable", "read-error"] as const)(
+  "maps a status call's %s error to its CliError code",
+  async (code) => {
+    installCliAt("/opt/homebrew/bin/pods-control");
+    const error = new Error("Command failed") as Error & { code?: number };
+    error.code = 1;
+    mockExecFileResult(error, JSON.stringify({ devices: [], error: code, result: "error" }));
+
+    const result = runCli(["status"]);
+
+    await expect(result).rejects.toMatchObject({ name: "CliError", code });
+  },
+);
+
+test.each([
+  { name: "no devices field", response: { result: "ok", device: "AirPods", listeningMode: "off" } },
+  { name: "a successful result without devices", response: { result: "ok", devices: [] } },
+  { name: "an unnamed device", response: { result: "ok", devices: [{ device: "", isSelectedAudioOutput: true }] } },
+  { name: "no audio output selection", response: { result: "ok", devices: [{ device: "AirPods" }] } },
+  {
+    name: "a feature that is not text",
+    response: { result: "ok", devices: [{ device: "AirPods", isSelectedAudioOutput: true, listeningMode: 1 }] },
+  },
+  {
+    name: "errors that are not an object",
+    response: { result: "ok", devices: [{ device: "AirPods", isSelectedAudioOutput: true, errors: "read-error" }] },
+  },
+  { name: "an error without its token", response: { result: "error", devices: [] } },
+])("rejects a status response with $name", async ({ response }) => {
+  installCliAt("/opt/homebrew/bin/pods-control");
+  mockExecFileResult(null, JSON.stringify(response));
+
+  const result = runCli(["status"]);
+
+  await expect(result).rejects.toMatchObject({ code: "invalid-response" });
+});

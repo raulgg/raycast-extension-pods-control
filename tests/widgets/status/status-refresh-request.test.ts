@@ -2,52 +2,35 @@ import { launchCommand } from "@raycast/api";
 import { expect, test, vi } from "vitest";
 import { expectConsoleError } from "../../console";
 import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
-import type { ConfirmedStateStore } from "@/confirmed-state/format";
+import { createStatusRecord } from "../../fixtures/status-record";
 import { requestStatusRefreshForWidgetRefresh } from "@/widgets/status/status-refresh-request";
-
-function createStoreWithLatestReadFinishedAt(latestReadFinishedAtEpochMilliseconds: number): ConfirmedStateStore {
-  return {
-    listeningMode: {
-      lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: NOW_EPOCH_MILLISECONDS - 600_000 },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds: NOW_EPOCH_MILLISECONDS - 600_000,
-    },
-    conversationAwareness: {
-      lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: latestReadFinishedAtEpochMilliseconds },
-      latestReadOutcome: null,
-      deviceName: "AirPods Pro",
-      latestReadFinishedAtEpochMilliseconds,
-    },
-  };
-}
 
 test.each([
   {
     name: "nothing has been read yet",
-    givenStore: (): ConfirmedStateStore => ({ listeningMode: null, conversationAwareness: null }),
+    givenStatusRecord: () => null,
     expectedLaunches: [[{ name: "pods-status", type: "background" }]],
     expectedRequestOutcome: "accepted",
   },
   {
     name: "the latest read finished 10 s ago",
-    givenStore: () => createStoreWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 10_000),
+    givenStatusRecord: () => createStatusRecord({ readFinishedSecondsAgo: 10 }),
     expectedLaunches: [[{ name: "pods-status", type: "background" }]],
     expectedRequestOutcome: "accepted",
   },
   {
     name: "the latest read finished 9.999 s ago",
-    givenStore: () => createStoreWithLatestReadFinishedAt(NOW_EPOCH_MILLISECONDS - 9_999),
+    givenStatusRecord: () => createStatusRecord({ readFinishedSecondsAgo: 9.999 }),
     expectedLaunches: [],
     expectedRequestOutcome: "skipped-after-recent-read",
   },
 ])(
   "a widget refresh's status refresh request when $name",
-  async ({ givenStore, expectedLaunches, expectedRequestOutcome }) => {
-    const store = givenStore();
+  async ({ givenStatusRecord, expectedLaunches, expectedRequestOutcome }) => {
+    const statusRecord = givenStatusRecord();
     vi.mocked(launchCommand).mockResolvedValue();
 
-    const requestOutcome = await requestStatusRefreshForWidgetRefresh(store, NOW_EPOCH_MILLISECONDS);
+    const requestOutcome = await requestStatusRefreshForWidgetRefresh(statusRecord, NOW_EPOCH_MILLISECONDS);
 
     expect(vi.mocked(launchCommand).mock.calls).toEqual(expectedLaunches);
     expect(requestOutcome).toBe(expectedRequestOutcome);
@@ -66,11 +49,10 @@ test.each([
     expectedRequestOutcome: "failed",
   },
 ])("a widget refresh logs a rejected launch when $name", async ({ error, expectedRequestOutcome }) => {
-  const store: ConfirmedStateStore = { listeningMode: null, conversationAwareness: null };
   vi.mocked(launchCommand).mockRejectedValue(error);
   expectConsoleError("Failed to launch Refresh Pods Status for a widget refresh", error);
 
-  const requestOutcome = await requestStatusRefreshForWidgetRefresh(store, NOW_EPOCH_MILLISECONDS);
+  const requestOutcome = await requestStatusRefreshForWidgetRefresh(null, NOW_EPOCH_MILLISECONDS);
 
   expect(requestOutcome).toBe(expectedRequestOutcome);
 });

@@ -1,17 +1,16 @@
 import { expect, test } from "vitest";
-import {
-  createConfirmedRecord,
-  createConfirmedStateStore,
-  createUnconfirmedRecord,
-} from "../../fixtures/confirmed-state-store";
 import { NOW_EPOCH_MILLISECONDS } from "../../fixtures/fixed-clock";
+import { createConfirmedFeature, createStatusRecord, createUnconfirmedFeature } from "../../fixtures/status-record";
 import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
 test.each([
   {
-    name: "the CLI is missing while the store holds confirmed states",
-    givenStore: () =>
-      createConfirmedStateStore(createConfirmedRecord("transparency", 30), createConfirmedRecord("on", 30)),
+    name: "the CLI is missing while the status record holds confirmed states",
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createConfirmedFeature("transparency"),
+        conversationAwareness: createConfirmedFeature("on"),
+      }),
     isCliInstalled: false,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -19,7 +18,7 @@ test.each([
   },
   {
     name: "nothing has been read yet and the status refresh request is pending",
-    givenStore: () => createConfirmedStateStore(null, null),
+    givenStatusRecord: () => null,
     isCliInstalled: true,
     isStatusRefreshRequestPending: true,
     isRefreshPodsStatusTurnedOff: false,
@@ -27,7 +26,7 @@ test.each([
   },
   {
     name: "nothing has been read after the status refresh request settled",
-    givenStore: () => createConfirmedStateStore(null, null),
+    givenStatusRecord: () => null,
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -35,7 +34,7 @@ test.each([
   },
   {
     name: "nothing has been read yet and Refresh Pods Status is turned off",
-    givenStore: () => createConfirmedStateStore(null, null),
+    givenStatusRecord: () => null,
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
@@ -43,11 +42,7 @@ test.each([
   },
   {
     name: "the latest read found the device Not connected",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("not-connected", 30, "transparency"),
-        createUnconfirmedRecord("not-connected", 30, "on"),
-      ),
+    givenStatusRecord: () => createStatusRecord({ connectionOutcome: "not-connected" }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -55,11 +50,7 @@ test.each([
   },
   {
     name: "the latest read found the device Not connected while Refresh Pods Status is turned off",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("not-connected", 30),
-        createUnconfirmedRecord("not-connected", 30),
-      ),
+    givenStatusRecord: () => createStatusRecord({ connectionOutcome: "not-connected" }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
@@ -67,11 +58,11 @@ test.each([
   },
   {
     name: "Listening Mode has no value and Conversation Awareness is not Supported",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("read-failed", 30),
-        createUnconfirmedRecord("not-supported", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("read-failed"),
+        conversationAwareness: createUnconfirmedFeature("not-supported"),
+      }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -79,11 +70,11 @@ test.each([
   },
   {
     name: "Listening Mode is not Supported and Conversation Awareness has no value",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("not-supported", 30),
-        createUnconfirmedRecord("read-failed", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("not-supported"),
+        conversationAwareness: createUnconfirmedFeature("read-failed"),
+      }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -91,11 +82,11 @@ test.each([
   },
   {
     name: "neither feature is Supported",
-    givenStore: () =>
-      createConfirmedStateStore(
-        createUnconfirmedRecord("not-supported", 30),
-        createUnconfirmedRecord("not-supported", 30),
-      ),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("not-supported"),
+        conversationAwareness: createUnconfirmedFeature("not-supported"),
+      }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -103,8 +94,11 @@ test.each([
   },
   {
     name: "both reads failed with nothing confirmed before",
-    givenStore: () =>
-      createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("read-failed"),
+        conversationAwareness: createUnconfirmedFeature("read-failed"),
+      }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: false,
@@ -112,29 +106,24 @@ test.each([
   },
   {
     name: "both reads failed with nothing confirmed before while Refresh Pods Status is turned off",
-    givenStore: () =>
-      createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), createUnconfirmedRecord("read-failed", 30)),
+    givenStatusRecord: () =>
+      createStatusRecord({
+        listeningMode: createUnconfirmedFeature("read-failed"),
+        conversationAwareness: createUnconfirmedFeature("read-failed"),
+      }),
     isCliInstalled: true,
     isStatusRefreshRequestPending: false,
     isRefreshPodsStatusTurnedOff: true,
     expected: { state: "no-value-to-show", actions: ["open-extension-settings", "manage-cli"] },
   },
-  {
-    name: "Listening Mode's read failed with nothing confirmed and Conversation Awareness was never read",
-    givenStore: () => createConfirmedStateStore(createUnconfirmedRecord("read-failed", 30), null),
-    isCliInstalled: true,
-    isStatusRefreshRequestPending: false,
-    isRefreshPodsStatusTurnedOff: false,
-    expected: { state: "no-value-to-show", actions: ["refresh-pods-status", "manage-cli"] },
-  },
 ])(
   "shows an empty card when $name",
-  ({ givenStore, isCliInstalled, isStatusRefreshRequestPending, isRefreshPodsStatusTurnedOff, expected }) => {
-    const confirmedStateStore = givenStore();
+  ({ givenStatusRecord, isCliInstalled, isStatusRefreshRequestPending, isRefreshPodsStatusTurnedOff, expected }) => {
+    const statusRecord = givenStatusRecord();
 
     const card = mapConfirmedStateToCard({
       isStatusRefreshRequestPending,
-      store: confirmedStateStore,
+      statusRecord,
       isCliInstalled,
       isRefreshPodsStatusTurnedOff,
       nowEpochMilliseconds: NOW_EPOCH_MILLISECONDS,

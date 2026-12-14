@@ -1,9 +1,6 @@
 import { createDeviceRow, DEVICE_ICON_TOOLTIP } from "./device-row";
-import { getLatestReadFinishedAtEpochMilliseconds } from "./recent-read";
-import type { ConfirmedStateStore, FeatureRecord } from "../../confirmed-state/format";
+import type { ConnectionOutcome } from "../../confirmed-state/format";
 import type { CardAction, CardSourceFacts, EmptyCard, EmptyCardRow } from "./card-model";
-
-type ConnectionOutcome = "not-connected" | "multiple-devices-connected";
 
 const MANAGE_CLI_ROW: EmptyCardRow = {
   id: "manage-cli",
@@ -29,39 +26,9 @@ const CONNECTION_CARD_ROW_COPY: Record<ConnectionOutcome, { deviceRowText: strin
     },
     "multiple-devices-connected": {
       deviceRowText: "Multiple devices",
-      bluetoothSettingsTooltip: "Disconnect all but one pair of AirPods or Beats",
+      bluetoothSettingsTooltip: "Choose one as the audio output, or disconnect all but one",
     },
   };
-
-function isConnectionOutcome(outcome: string | null): outcome is ConnectionOutcome {
-  return outcome === "not-connected" || outcome === "multiple-devices-connected";
-}
-
-function listFeatureRecords(store: ConfirmedStateStore): FeatureRecord<unknown>[] {
-  return [store.listeningMode, store.conversationAwareness].flatMap((record) => (record ? [record] : []));
-}
-
-function selectConnectionOutcome(store: ConfirmedStateStore): ConnectionOutcome | null {
-  const records = listFeatureRecords(store);
-  const latestConfirmedReadFinishedAt = Math.max(
-    ...records
-      .filter((record) => record.latestReadOutcome === null)
-      .map((record) => record.latestReadFinishedAtEpochMilliseconds),
-  );
-  const candidates = records
-    .flatMap((record) =>
-      isConnectionOutcome(record.latestReadOutcome)
-        ? [{ outcome: record.latestReadOutcome, finishedAt: record.latestReadFinishedAtEpochMilliseconds }]
-        : [],
-    )
-    .filter(({ finishedAt }) => finishedAt >= latestConfirmedReadFinishedAt)
-    .sort(
-      (first, second) =>
-        second.finishedAt - first.finishedAt ||
-        Number(second.outcome === "not-connected") - Number(first.outcome === "not-connected"),
-    );
-  return candidates[0]?.outcome ?? null;
-}
 
 function createCliMissingCard(): EmptyCard {
   return {
@@ -140,10 +107,10 @@ function createConnectionCard(
 }
 
 export function createNoValueToShowCard(
-  chosenDeviceName: string | null,
+  deviceName: string | null,
   refreshPodsStatusOrSettingsAction: CardAction,
 ): EmptyCard {
-  const deviceRow = createDeviceRow(chosenDeviceName, refreshPodsStatusOrSettingsAction);
+  const deviceRow = createDeviceRow(deviceName, refreshPodsStatusOrSettingsAction);
   return {
     kind: "empty",
     state: "no-value-to-show",
@@ -166,17 +133,18 @@ export function createNoValueToShowCard(
 }
 
 export function chooseCliMissingReadingStatusOrConnectionCard(
-  { store, isStatusRefreshRequestPending, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
+  { statusRecord, isStatusRefreshRequestPending, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
   refreshPodsStatusOrSettingsAction: CardAction,
 ): EmptyCard | null {
   if (!isCliInstalled) return createCliMissingCard();
 
-  if (getLatestReadFinishedAtEpochMilliseconds(store) === null) {
+  if (statusRecord === null) {
     if (isRefreshPodsStatusTurnedOff) return createRefreshPodsStatusTurnedOffCard();
     if (isStatusRefreshRequestPending) return createReadingStatusCard();
   }
 
-  const connectionOutcome = selectConnectionOutcome(store);
-  if (connectionOutcome !== null) return createConnectionCard(connectionOutcome, refreshPodsStatusOrSettingsAction);
+  if (statusRecord?.connectionOutcome) {
+    return createConnectionCard(statusRecord.connectionOutcome, refreshPodsStatusOrSettingsAction);
+  }
   return null;
 }

@@ -1,5 +1,10 @@
-import { CliError, type CliErrorCode } from "../cli/errors";
-import type { ConversationAwarenessState, ListeningModes } from "../features/types";
+import { CliError, ERROR_MESSAGES, type CliErrorCode } from "../cli/errors";
+import {
+  selectConfirmedStates,
+  type DeviceStatus,
+  type FeatureReading,
+  type SettledDeviceStatus,
+} from "../features/device-status";
 
 export interface SubtitleDispatchResult {
   listeningMode: PromiseSettledResult<void>;
@@ -7,54 +12,66 @@ export interface SubtitleDispatchResult {
 }
 
 export interface StatusRefreshResult {
-  listeningMode: PromiseSettledResult<ListeningModes>;
-  conversationAwareness: PromiseSettledResult<ConversationAwarenessState>;
+  deviceStatus: SettledDeviceStatus;
   subtitleDispatch: SubtitleDispatchResult;
 }
 
-type StatusReads = Pick<StatusRefreshResult, "listeningMode" | "conversationAwareness">;
-
-export interface DisplayedReadFailure {
+export interface FeatureReadFailure {
   label: "Listening Mode" | "Conversation Awareness";
-  reason: unknown;
+  message: string;
 }
 
-function readCliErrorCode(read: PromiseSettledResult<unknown>): CliErrorCode | null {
-  if (read.status !== "rejected" || !(read.reason instanceof CliError)) return null;
-  return read.reason.code;
+function hasCliErrorCode(deviceStatus: SettledDeviceStatus, code: CliErrorCode): boolean {
+  return (
+    deviceStatus.status === "rejected" && deviceStatus.reason instanceof CliError && deviceStatus.reason.code === code
+  );
 }
 
-function isExpectedAbsence(read: PromiseSettledResult<unknown>): boolean {
-  const code = readCliErrorCode(read);
-  return code === "unsupported" || code === "no-device";
+export function isNotConnected(deviceStatus: SettledDeviceStatus): boolean {
+  return hasCliErrorCode(deviceStatus, "no-device");
 }
 
-export function hasConfirmedFeature(result: StatusReads): boolean {
-  return result.listeningMode.status === "fulfilled" || result.conversationAwareness.status === "fulfilled";
+export function hasConfirmedFeature(deviceStatus: SettledDeviceStatus): boolean {
+  const { listeningMode, conversationAwareness } = selectConfirmedStates(deviceStatus);
+  return listeningMode !== null || conversationAwareness !== null;
 }
 
-export function hasTotalReadFailure(result: StatusReads, code: "no-device" | "unavailable"): boolean {
-  if (result.listeningMode.status !== "rejected" || result.conversationAwareness.status !== "rejected") return false;
-
-  return readCliErrorCode(result.listeningMode) === code || readCliErrorCode(result.conversationAwareness) === code;
+export function hasUnavailableFeature(deviceStatus: SettledDeviceStatus): boolean {
+  if (deviceStatus.status === "rejected") return hasCliErrorCode(deviceStatus, "unavailable");
+  const { listeningMode, conversationAwareness } = deviceStatus.value;
+  return listeningMode.outcome === "unavailable" || conversationAwareness.outcome === "unavailable";
 }
 
-export function isNormalStatusRead(result: StatusReads): boolean {
-  if (hasTotalReadFailure(result, "no-device")) return true;
-
-  const reads = [result.listeningMode, result.conversationAwareness];
-  return hasConfirmedFeature(result) && reads.every((read) => read.status === "fulfilled" || isExpectedAbsence(read));
-}
-
-export function collectDisplayedReadFailures(result: StatusReads): DisplayedReadFailure[] {
-  if (hasTotalReadFailure(result, "no-device")) return [];
-
-  const failures: DisplayedReadFailure[] = [];
-  if (result.listeningMode.status === "rejected" && !isExpectedAbsence(result.listeningMode)) {
-    failures.push({ label: "Listening Mode", reason: result.listeningMode.reason });
+function describeReadFailure(reading: FeatureReading<unknown>): string | null {
+  switch (reading.outcome) {
+    case "unavailable":
+      return ERROR_MESSAGES.unavailable;
+    case "read-failed":
+      return ERROR_MESSAGES["read-error"];
+    default:
+      return null;
   }
-  if (result.conversationAwareness.status === "rejected" && !isExpectedAbsence(result.conversationAwareness)) {
-    failures.push({ label: "Conversation Awareness", reason: result.conversationAwareness.reason });
+}
+
+// macOS exposes Conversation Awareness only while the device is the audio output.
+function isExpectedWithoutAudioOutput({ listeningMode, conversationAwareness }: DeviceStatus): boolean {
+  return listeningMode.outcome === "confirmed" && conversationAwareness.outcome === "unavailable";
+}
+
+export function collectFeatureReadFailures(deviceStatus: DeviceStatus): FeatureReadFailure[] {
+  if (isExpectedWithoutAudioOutput(deviceStatus)) return [];
+
+  const listeningModeMessage = describeReadFailure(deviceStatus.listeningMode);
+  const conversationAwarenessMessage = describeReadFailure(deviceStatus.conversationAwareness);
+  const failures: FeatureReadFailure[] = [];
+  if (listeningModeMessage) failures.push({ label: "Listening Mode", message: listeningModeMessage });
+  if (conversationAwarenessMessage) {
+    failures.push({ label: "Conversation Awareness", message: conversationAwarenessMessage });
   }
   return failures;
+}
+
+export function isNormalStatusRead(deviceStatus: SettledDeviceStatus): boolean {
+  if (deviceStatus.status === "rejected") return isNotConnected(deviceStatus);
+  return hasConfirmedFeature(deviceStatus) && collectFeatureReadFailures(deviceStatus.value).length === 0;
 }
