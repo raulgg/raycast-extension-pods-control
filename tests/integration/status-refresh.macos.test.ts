@@ -11,6 +11,7 @@ import { CliError } from "@/cli/errors";
 import { readConfirmedStateStore } from "@/confirmed-state/read";
 import { refreshStatus, resetStatusSubtitles, runStatusRefresh } from "@/status/refresh";
 import * as Coordination from "@/subtitles/coordination";
+import { mapConfirmedStateToCard } from "@/widgets/status/card";
 
 vi.mock("@/cli/client", () => ({
   getConversationAwareness: vi.fn(),
@@ -41,6 +42,16 @@ function makeToast(): Toast {
     options: {},
     callbacks: {},
   } as unknown as Toast;
+}
+
+function createCardFromRecordedState() {
+  return mapConfirmedStateToCard({
+    store: readConfirmedStateStore(),
+    isCliInstalled: true,
+    isStatusRefreshRequestPending: false,
+    isRefreshPodsStatusTurnedOff: false,
+    nowEpochMilliseconds: Date.now(),
+  });
 }
 
 function stubConfirmedStateReports({
@@ -604,4 +615,41 @@ test.skipIf(process.platform !== "darwin")("records nothing when the status refr
   await refreshStatus();
 
   expect(readConfirmedStateStore()).toEqual({ listeningMode: null, conversationAwareness: null });
+});
+
+test.skipIf(process.platform !== "darwin")(
+  "the card shows the listening mode and Unavailable when the device isn't the audio output",
+  async () => {
+    using supportDirectory = createSupportDirectory();
+    stubConfirmedStateReports({ listeningMode: "transparency" });
+    vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError("no-device"));
+
+    await refreshStatus();
+
+    expect(createCardFromRecordedState()).toMatchObject({
+      kind: "rows",
+      deviceRow: { text: "AirPods Pro" },
+      featureRows: [
+        { id: "listening-mode", text: "Transparency ○" },
+        {
+          id: "conversation-awareness",
+          text: "Unavailable",
+          iconTooltip: "Conversation Awareness is Unavailable while AirPods Pro isn't the audio output.",
+        },
+      ],
+    });
+  },
+);
+
+test.skipIf(process.platform !== "darwin").each([
+  { name: "Not connected", errorCode: "no-device", cardState: "not-connected" },
+  { name: "Multiple devices", errorCode: "ambiguous-device", cardState: "multiple-devices-connected" },
+] as const)("the card shows $name when both reads return $errorCode", async ({ errorCode, cardState }) => {
+  using supportDirectory = createSupportDirectory();
+  vi.mocked(PodsControlCli.getListeningMode).mockRejectedValue(new CliError(errorCode));
+  vi.mocked(PodsControlCli.getConversationAwareness).mockRejectedValue(new CliError(errorCode));
+
+  await refreshStatus();
+
+  expect(createCardFromRecordedState()).toMatchObject({ kind: "empty", state: cardState });
 });

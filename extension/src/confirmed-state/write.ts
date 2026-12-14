@@ -98,6 +98,34 @@ function createNextFeatureRecord<State>(
   };
 }
 
+// The CLI also reports no-device for Conversation Awareness when the connected device isn't the audio output.
+function isConversationAwarenessUnavailable({
+  listeningMode,
+  conversationAwareness,
+}: SettledConfirmedStateReports): boolean {
+  return (
+    listeningMode?.status === "fulfilled" &&
+    conversationAwareness?.status === "rejected" &&
+    classifyReadError(conversationAwareness.reason) === "not-connected"
+  );
+}
+
+function createNextConversationAwarenessRecord(
+  previousRecord: FeatureRecord<ConversationAwarenessState> | null,
+  settledReports: SettledConfirmedStateReports,
+  readFinishedAtEpochMilliseconds: number,
+): FeatureRecord<ConversationAwarenessState> | null {
+  if (!settledReports.conversationAwareness) return previousRecord;
+  const nextRecord = createNextFeatureRecord(
+    previousRecord,
+    settledReports.conversationAwareness,
+    readFinishedAtEpochMilliseconds,
+  );
+  return isConversationAwarenessUnavailable(settledReports)
+    ? { ...nextRecord, latestReadOutcome: "unavailable" }
+    : nextRecord;
+}
+
 function writeConfirmedStateStore(store: ConfirmedStateStore): void {
   mkdirSync(environment.supportPath, { recursive: true });
   writeFileAtomically(
@@ -115,13 +143,11 @@ export function recordSettledConfirmedStateReports(settledReports: SettledConfir
       listeningMode: settledReports.listeningMode
         ? createNextFeatureRecord(store.listeningMode, settledReports.listeningMode, readFinishedAtEpochMilliseconds)
         : store.listeningMode,
-      conversationAwareness: settledReports.conversationAwareness
-        ? createNextFeatureRecord(
-            store.conversationAwareness,
-            settledReports.conversationAwareness,
-            readFinishedAtEpochMilliseconds,
-          )
-        : store.conversationAwareness,
+      conversationAwareness: createNextConversationAwarenessRecord(
+        store.conversationAwareness,
+        settledReports,
+        readFinishedAtEpochMilliseconds,
+      ),
     });
   } catch (error) {
     console.error("Failed to record the last confirmed state", error);
