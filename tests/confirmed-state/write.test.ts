@@ -188,6 +188,81 @@ test.each<{ name: string; reason: unknown; outcome: string }>([
   expect(readConfirmedStateStore().listeningMode?.latestReadOutcome).toBe(outcome);
 });
 
+test("Conversation Awareness is Unavailable when no-device accompanies a confirmed listening mode", () => {
+  using support = createSupportDirectory();
+  using timers = fakeTimers();
+  vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: "AirPods Pro" } },
+    conversationAwareness: { status: "fulfilled", value: { state: "on", deviceName: "AirPods Pro" } },
+  });
+  vi.setSystemTime(new Date("2026-12-11T14:33:00.000Z"));
+
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
+    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
+  });
+
+  expect(readConfirmedStateStore()).toEqual({
+    listeningMode: {
+      lastConfirmed: { state: "adaptive", confirmedAtEpochMilliseconds: 1_796_999_580_000 },
+      latestReadOutcome: null,
+      deviceName: "AirPods Pro",
+      latestReadFinishedAtEpochMilliseconds: 1_796_999_580_000,
+    },
+    conversationAwareness: {
+      lastConfirmed: { state: "on", confirmedAtEpochMilliseconds: 1_796_999_520_000 },
+      latestReadOutcome: "unavailable",
+      deviceName: "AirPods Pro",
+      latestReadFinishedAtEpochMilliseconds: 1_796_999_580_000,
+    },
+  });
+});
+
+test.each([
+  {
+    name: "the listening mode read also returns no-device",
+    listeningModeReason: new CliError("no-device"),
+  },
+  {
+    name: "the listening mode read fails",
+    listeningModeReason: new CliError("read-error"),
+  },
+])("Conversation Awareness no-device is Not connected when $name", ({ listeningModeReason }) => {
+  using support = createSupportDirectory();
+
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "rejected", reason: listeningModeReason },
+    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
+  });
+
+  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("not-connected");
+});
+
+test("Conversation Awareness no-device is Not connected when only an earlier read confirmed the listening mode", () => {
+  using support = createSupportDirectory();
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
+  });
+
+  recordSettledConfirmedStateReports({
+    conversationAwareness: { status: "rejected", reason: new CliError("no-device") },
+  });
+
+  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("not-connected");
+});
+
+test("Conversation Awareness ambiguous-device stays Multiple devices connected beside a confirmed listening mode", () => {
+  using support = createSupportDirectory();
+
+  recordSettledConfirmedStateReports({
+    listeningMode: { status: "fulfilled", value: { state: "adaptive", deviceName: "AirPods Pro" } },
+    conversationAwareness: { status: "rejected", reason: new CliError("ambiguous-device") },
+  });
+
+  expect(readConfirmedStateStore().conversationAwareness?.latestReadOutcome).toBe("multiple-devices-connected");
+});
+
 test("a write leaves no temporary file behind", () => {
   using support = createSupportDirectory();
 
