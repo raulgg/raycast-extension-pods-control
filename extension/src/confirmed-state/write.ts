@@ -99,29 +99,25 @@ function createNextFeatureRecord<State>(
 }
 
 // The CLI also reports no-device for Conversation Awareness when the connected device isn't the audio output.
-function isConversationAwarenessUnavailable({
-  listeningMode,
-  conversationAwareness,
-}: SettledConfirmedStateReports): boolean {
+function isNoDeviceContradictedByConfirmedListeningMode(
+  conversationAwareness: SettledConfirmedStateReport<ConversationAwarenessState>,
+  listeningMode: SettledConfirmedStateReport<ListeningModes> | undefined,
+): boolean {
   return (
-    listeningMode?.status === "fulfilled" &&
-    conversationAwareness?.status === "rejected" &&
-    classifyReadError(conversationAwareness.reason) === "not-connected"
+    conversationAwareness.status === "rejected" &&
+    classifyReadError(conversationAwareness.reason) === "not-connected" &&
+    listeningMode?.status === "fulfilled"
   );
 }
 
 function createNextConversationAwarenessRecord(
   previousRecord: FeatureRecord<ConversationAwarenessState> | null,
-  settledReports: SettledConfirmedStateReports,
+  conversationAwareness: SettledConfirmedStateReport<ConversationAwarenessState>,
+  listeningMode: SettledConfirmedStateReport<ListeningModes> | undefined,
   readFinishedAtEpochMilliseconds: number,
-): FeatureRecord<ConversationAwarenessState> | null {
-  if (!settledReports.conversationAwareness) return previousRecord;
-  const nextRecord = createNextFeatureRecord(
-    previousRecord,
-    settledReports.conversationAwareness,
-    readFinishedAtEpochMilliseconds,
-  );
-  return isConversationAwarenessUnavailable(settledReports)
+): FeatureRecord<ConversationAwarenessState> {
+  const nextRecord = createNextFeatureRecord(previousRecord, conversationAwareness, readFinishedAtEpochMilliseconds);
+  return isNoDeviceContradictedByConfirmedListeningMode(conversationAwareness, listeningMode)
     ? { ...nextRecord, latestReadOutcome: "unavailable" }
     : nextRecord;
 }
@@ -143,11 +139,14 @@ export function recordSettledConfirmedStateReports(settledReports: SettledConfir
       listeningMode: settledReports.listeningMode
         ? createNextFeatureRecord(store.listeningMode, settledReports.listeningMode, readFinishedAtEpochMilliseconds)
         : store.listeningMode,
-      conversationAwareness: createNextConversationAwarenessRecord(
-        store.conversationAwareness,
-        settledReports,
-        readFinishedAtEpochMilliseconds,
-      ),
+      conversationAwareness: settledReports.conversationAwareness
+        ? createNextConversationAwarenessRecord(
+            store.conversationAwareness,
+            settledReports.conversationAwareness,
+            settledReports.listeningMode,
+            readFinishedAtEpochMilliseconds,
+          )
+        : store.conversationAwareness,
     });
   } catch (error) {
     console.error("Failed to record the last confirmed state", error);
