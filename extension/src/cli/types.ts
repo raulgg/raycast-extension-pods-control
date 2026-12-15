@@ -35,4 +35,4 @@ export interface CliStatusPayload {
   devices: CliStatusDevice[];
 }
 
-export type CliPayload = CliResourcePayload | CliInterruptedPayload | CliStatusPayload;
+export type CliResourceOrInterruptedPayload = CliResourcePayload | CliInterruptedPayload;

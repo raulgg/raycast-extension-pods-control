@@ -5,16 +5,25 @@ import { expectConsoleError } from "../console";
 import { createConfirmedDeviceStatus } from "../fixtures/device-status";
 import { fakeTimers } from "../fixtures/fake-timers";
 import { createSupportDirectory } from "../fixtures/support-directory";
+import type { DeviceReadings } from "@/features/device-status";
 import { CliError, type CliErrorCode } from "@/cli/errors";
 import { readStatusRecord } from "@/confirmed-state/read";
-import { recordDeviceStatus } from "@/confirmed-state/write";
+import { saveDeviceStatusRead, type ConfirmedChange } from "@/confirmed-state/write";
 
-test("a read saves one device name, one read time and both features", () => {
+function recordRead(value: DeviceReadings, confirmedChange?: ConfirmedChange) {
+  return saveDeviceStatusRead(Promise.resolve(value), confirmedChange);
+}
+
+function recordFailure(reason: unknown, confirmedChange?: ConfirmedChange) {
+  return saveDeviceStatusRead(Promise.reject(reason), confirmedChange);
+}
+
+test("a read saves one device name, one read time and both features", async () => {
   using support = createSupportDirectory();
   using timers = fakeTimers();
   vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
 
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "off") });
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
 
   expect(readStatusRecord()).toEqual({
     deviceName: "AirPods Pro",
@@ -33,17 +42,14 @@ test("a read saves one device name, one read time and both features", () => {
 
 test.each(["read-failed", "unavailable"] as const)(
   "a feature whose read is %s keeps its last confirmed state beside a confirmed feature",
-  (outcome) => {
+  async (outcome) => {
     using support = createSupportDirectory();
     using timers = fakeTimers();
     vi.setSystemTime(new Date("2026-12-11T14:32:00.000Z"));
-    recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
+    await recordRead(createConfirmedDeviceStatus("transparency", "on"));
     vi.setSystemTime(new Date("2026-12-11T14:33:00.000Z"));
 
-    recordDeviceStatus({
-      status: "fulfilled",
-      value: { ...createConfirmedDeviceStatus("adaptive", "on"), conversationAwareness: { outcome } },
-    });
+    await recordRead({ ...createConfirmedDeviceStatus("adaptive", "on"), conversationAwareness: { outcome } });
 
     expect(readStatusRecord()).toEqual({
       deviceName: "AirPods Pro",
@@ -92,11 +98,11 @@ test.each<{ name: string; reason: unknown; connectionOutcome: string | null; fea
     connectionOutcome: null,
     featureOutcome: "read-failed",
   },
-])("records $name and keeps the last confirmed states", ({ reason, connectionOutcome, featureOutcome }) => {
+])("records $name and keeps the last confirmed states", async ({ reason, connectionOutcome, featureOutcome }) => {
   using support = createSupportDirectory();
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
+  await recordRead(createConfirmedDeviceStatus("transparency", "on"));
 
-  recordDeviceStatus({ status: "rejected", reason });
+  await recordFailure(reason);
 
   expect(readStatusRecord()).toMatchObject({
     deviceName: "AirPods Pro",
@@ -106,10 +112,10 @@ test.each<{ name: string; reason: unknown; connectionOutcome: string | null; fea
   });
 });
 
-test("a failed first read records that nothing was confirmed", () => {
+test("a failed first read records that nothing was confirmed", async () => {
   using support = createSupportDirectory();
 
-  recordDeviceStatus({ status: "rejected", reason: new CliError("read-error") });
+  await recordFailure(new CliError("read-error"));
 
   expect(readStatusRecord()).toMatchObject({
     deviceName: null,
@@ -119,26 +125,23 @@ test("a failed first read records that nothing was confirmed", () => {
   });
 });
 
-test("a read of a device clears an earlier Not connected", () => {
+test("a read of a device clears an earlier Not connected", async () => {
   using support = createSupportDirectory();
-  recordDeviceStatus({ status: "rejected", reason: new CliError("no-device") });
+  await recordFailure(new CliError("no-device"));
 
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
+  await recordRead(createConfirmedDeviceStatus("transparency", "on"));
 
   expect(readStatusRecord()?.connectionOutcome).toBeNull();
 });
 
-test("a read of another device drops the last confirmed states of the old one", () => {
+test("a read of another device drops the last confirmed states of the old one", async () => {
   using support = createSupportDirectory();
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "off") });
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
 
-  recordDeviceStatus({
-    status: "fulfilled",
-    value: {
-      deviceName: "Beats Fit Pro",
-      listeningMode: { outcome: "read-failed" },
-      conversationAwareness: { outcome: "unavailable" },
-    },
+  await recordRead({
+    deviceName: "Beats Fit Pro",
+    listeningMode: { outcome: "read-failed" },
+    conversationAwareness: { outcome: "unavailable" },
   });
 
   expect(readStatusRecord()).toMatchObject({
@@ -148,17 +151,14 @@ test("a read of another device drops the last confirmed states of the old one", 
   });
 });
 
-test("a change confirmed without a device name belongs to the previously saved device", () => {
+test("a read without a device name belongs to the previously saved device", async () => {
   using support = createSupportDirectory();
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "off") });
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
 
-  recordDeviceStatus({
-    status: "fulfilled",
-    value: {
-      deviceName: null,
-      listeningMode: { outcome: "confirmed", state: "adaptive" },
-      conversationAwareness: { outcome: "read-failed" },
-    },
+  await recordRead({
+    deviceName: null,
+    listeningMode: { outcome: "confirmed", state: "adaptive" },
+    conversationAwareness: { outcome: "read-failed" },
   });
 
   expect(readStatusRecord()).toMatchObject({
@@ -168,41 +168,147 @@ test("a change confirmed without a device name belongs to the previously saved d
   });
 });
 
-test("a failed read keeps a feature the device doesn't support as not Supported", () => {
+test("a failed read keeps a feature the device doesn't support as not Supported", async () => {
   using support = createSupportDirectory();
-  recordDeviceStatus({
-    status: "fulfilled",
-    value: {
-      ...createConfirmedDeviceStatus("transparency", "on"),
-      conversationAwareness: { outcome: "not-supported" },
-    },
+  await recordRead({
+    ...createConfirmedDeviceStatus("transparency", "on"),
+    conversationAwareness: { outcome: "not-supported" },
   });
 
-  recordDeviceStatus({ status: "rejected", reason: new CliError("read-error") });
+  await recordFailure(new CliError("read-error"));
 
   expect(readStatusRecord()?.conversationAwareness.latestReadOutcome).toBe("not-supported");
 });
 
-test("a write leaves no temporary file behind", () => {
+test.each([
+  new CliError("read-error"),
+  new CliError("no-device"),
+  new CliError("ambiguous-device"),
+  new CliError("unavailable"),
+  new Error("timeout"),
+])("a confirmed change keeps the other feature when the follow-up read rejects with %s", async (reason) => {
+  using support = createSupportDirectory();
+  await recordRead({
+    ...createConfirmedDeviceStatus("transparency", "on"),
+    conversationAwareness: { outcome: "not-supported" },
+  });
+
+  await recordFailure(reason, { deviceName: "AirPods Pro", feature: "listeningMode", state: "adaptive" });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "AirPods Pro",
+    connectionOutcome: null,
+    listeningMode: { lastConfirmed: { state: "adaptive" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { latestReadOutcome: "not-supported" },
+  });
+});
+
+test("a confirmed change that names no device stays on the previously saved device when the follow-up read fails", async () => {
+  using support = createSupportDirectory();
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
+
+  await recordFailure(new CliError("read-error"), { deviceName: null, feature: "listeningMode", state: "adaptive" });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "AirPods Pro",
+    connectionOutcome: null,
+    listeningMode: { lastConfirmed: { state: "adaptive" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { lastConfirmed: { state: "off" }, latestReadOutcome: "read-failed" },
+  });
+});
+
+test("a confirmed change that names another device shows that device when the follow-up read fails", async () => {
+  using support = createSupportDirectory();
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
+
+  await recordFailure(new CliError("read-error"), {
+    deviceName: "Beats Fit Pro",
+    feature: "listeningMode",
+    state: "adaptive",
+  });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "Beats Fit Pro",
+    connectionOutcome: null,
+    listeningMode: { lastConfirmed: { state: "adaptive" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { lastConfirmed: null, latestReadOutcome: "read-failed" },
+  });
+});
+
+test("a confirmed change leaves a follow-up read of another device as it is", async () => {
+  using support = createSupportDirectory();
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
+
+  await recordRead(createConfirmedDeviceStatus("transparency", "on", "Beats Fit Pro"), {
+    deviceName: "AirPods Pro",
+    feature: "listeningMode",
+    state: "adaptive",
+  });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "Beats Fit Pro",
+    listeningMode: { lastConfirmed: { state: "transparency" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { lastConfirmed: { state: "on" }, latestReadOutcome: "confirmed" },
+  });
+});
+
+test("a confirmed change is saved when a follow-up read of another device read neither feature", async () => {
+  using support = createSupportDirectory();
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
+
+  await recordRead(
+    {
+      deviceName: "Beats Fit Pro",
+      listeningMode: { outcome: "read-failed" },
+      conversationAwareness: { outcome: "read-failed" },
+    },
+    { deviceName: "AirPods Pro", feature: "listeningMode", state: "adaptive" },
+  );
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "AirPods Pro",
+    listeningMode: { lastConfirmed: { state: "adaptive" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { lastConfirmed: { state: "off" }, latestReadOutcome: "read-failed" },
+  });
+});
+
+test("a confirmed change wins over a follow-up read of the same device", async () => {
+  using support = createSupportDirectory();
+  await recordRead(createConfirmedDeviceStatus("transparency", "off"));
+
+  await recordRead(createConfirmedDeviceStatus("off", "on"), {
+    deviceName: "AirPods Pro",
+    feature: "listeningMode",
+    state: "adaptive",
+  });
+
+  expect(readStatusRecord()).toMatchObject({
+    deviceName: "AirPods Pro",
+    listeningMode: { lastConfirmed: { state: "adaptive" }, latestReadOutcome: "confirmed" },
+    conversationAwareness: { lastConfirmed: { state: "on" }, latestReadOutcome: "confirmed" },
+  });
+});
+
+test("a write leaves no temporary file behind", async () => {
   using support = createSupportDirectory();
 
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("off", "on") });
-  recordDeviceStatus({ status: "rejected", reason: new CliError("unavailable") });
+  await recordRead(createConfirmedDeviceStatus("off", "on"));
+  await recordFailure(new CliError("unavailable"));
 
   expect(readdirSync(support.path)).toEqual(["confirmed-state.json"]);
 });
 
-test("a failed write is logged and never throws", () => {
+test("a failed write is logged and never throws", async () => {
   using support = createSupportDirectory();
   mkdirSync(join(support.path, "confirmed-state.json"));
   expectConsoleError(
     "Failed to save the status record",
     expect.objectContaining({ code: "EISDIR", syscall: "rename" }),
   );
+  const value = createConfirmedDeviceStatus("off", "on");
 
-  const recordRead = () => recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("off", "on") });
+  await expect(recordRead(value)).resolves.toEqual({ status: "fulfilled", value });
 
-  expect(recordRead).not.toThrow();
   expect(readStatusRecord()).toBeNull();
   expect(readdirSync(support.path)).toEqual(["confirmed-state.json"]);
 });

@@ -2,27 +2,23 @@ import { getPreferenceValues, openCommandPreferences } from "@raycast/api";
 import * as PodsControlCli from "../cli/client";
 import { CliError } from "../cli/errors";
 import { type SubtitleRevision } from "../commands/launch-context";
+import { type ConfirmedChange } from "../confirmed-state/write";
 import { LISTENING_MODE_PRESENTATION, listeningModeHud } from "../features/presentation";
 import { ToastManager } from "../feedback/toast-manager";
 import { publishListeningModeSubtitle } from "../subtitles/feature-subtitles";
-import {
-  extractConfirmedStateReportFromError,
-  runControlOperation,
-  showCliFailure,
-  type ConfirmedChange,
-} from "./control-operation";
+import { extractConfirmedStateReportFromError, runControlOperation, showCliFailure } from "./control-operation";
 import type { ConfirmedStateReport, ListeningModes } from "../features/types";
 interface SetListeningModeCommandOptions {
-  updateCycleSubtitle: boolean;
+  shouldUpdateCycleSubtitle: boolean;
 }
 
 function createListeningModeChange({ state, deviceName }: ConfirmedStateReport<ListeningModes>): ConfirmedChange {
-  return { deviceName, listeningMode: { outcome: "confirmed", state } };
+  return { deviceName, feature: "listeningMode", state };
 }
 
 export async function runSetListeningModeCommand(
   modeToActivate: ListeningModes,
-  { updateCycleSubtitle }: SetListeningModeCommandOptions,
+  { shouldUpdateCycleSubtitle }: SetListeningModeCommandOptions,
 ): Promise<void> {
   const { label } = LISTENING_MODE_PRESENTATION[modeToActivate];
   const toast = new ToastManager({
@@ -32,25 +28,25 @@ export async function runSetListeningModeCommand(
   });
   await toast.setToLoading();
 
-  const run = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
+  const confirmSet = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const confirmedReport = await PodsControlCli.setListeningMode(modeToActivate);
-      if (updateCycleSubtitle) {
+      if (shouldUpdateCycleSubtitle) {
         await publishListeningModeSubtitle(confirmedReport.state, revision);
       }
       await toast.setToSuccess({ titleOverride: listeningModeHud(confirmedReport.state) });
       return createListeningModeChange(confirmedReport);
     } catch (error) {
       const carriedReport = extractConfirmedStateReportFromError(error, PodsControlCli.extractListeningModeReport);
-      if (updateCycleSubtitle) {
+      if (shouldUpdateCycleSubtitle) {
         await publishListeningModeSubtitle(carriedReport?.state ?? null, revision);
       }
-      await showCliFailure(toast, error, { offRequested: modeToActivate === "off" });
+      await showCliFailure(toast, error, { isOffRequested: modeToActivate === "off" });
       return carriedReport && createListeningModeChange(carriedReport);
     }
   };
 
-  await runControlOperation("listening-mode", toast, run);
+  await runControlOperation("listening-mode", toast, confirmSet);
 }
 
 function getEnabledListeningModes(): ListeningModes[] {
@@ -76,7 +72,7 @@ async function showCycleFailure(toast: ToastManager, error: unknown): Promise<vo
     });
     return;
   }
-  await showCliFailure(toast, error, { offRequested: false });
+  await showCliFailure(toast, error, { isOffRequested: false });
 }
 
 export async function runCycleListeningModeCommand(): Promise<void> {
@@ -99,7 +95,7 @@ export async function runCycleListeningModeCommand(): Promise<void> {
     return;
   }
 
-  const run = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
+  const confirmCycle = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const confirmedReport = await PodsControlCli.cycleListeningMode(enabledModes);
       await publishListeningModeSubtitle(confirmedReport.state, revision);
@@ -115,5 +111,5 @@ export async function runCycleListeningModeCommand(): Promise<void> {
     }
   };
 
-  await runControlOperation("listening-mode", toast, run);
+  await runControlOperation("listening-mode", toast, confirmCycle);
 }

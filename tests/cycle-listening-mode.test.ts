@@ -98,7 +98,7 @@ test("performs a single delegated set without cycling", async () => {
   await main(launch);
 
   expect(resetCommandSubtitle).not.toHaveBeenCalled();
-  expect(runSetListeningModeCommand).toHaveBeenCalledWith("transparency", { updateCycleSubtitle: true });
+  expect(runSetListeningModeCommand).toHaveBeenCalledWith("transparency", { shouldUpdateCycleSubtitle: true });
   expect(runCycleListeningModeCommand).not.toHaveBeenCalled();
 });
 

@@ -1,22 +1,18 @@
 import * as PodsControlCli from "../cli/client";
 import { CliError } from "../cli/errors";
 import { type SubtitleRevision } from "../commands/launch-context";
+import { type ConfirmedChange } from "../confirmed-state/write";
 import { conversationAwarenessHud } from "../features/presentation";
 import { ToastManager } from "../feedback/toast-manager";
 import { publishConversationAwarenessSubtitle } from "../subtitles/feature-subtitles";
-import {
-  extractConfirmedStateReportFromError,
-  runControlOperation,
-  showCliFailure,
-  type ConfirmedChange,
-} from "./control-operation";
+import { extractConfirmedStateReportFromError, runControlOperation, showCliFailure } from "./control-operation";
 import type { ConfirmedStateReport, ConversationAwarenessState } from "../features/types";
 
 function createConversationAwarenessChange({
   state,
   deviceName,
 }: ConfirmedStateReport<ConversationAwarenessState>): ConfirmedChange {
-  return { deviceName, conversationAwareness: { outcome: "confirmed", state } };
+  return { deviceName, feature: "conversationAwareness", state };
 }
 
 async function showToggleFailure(toast: ToastManager, error: unknown): Promise<void> {
@@ -38,7 +34,7 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
   });
   await toast.setToLoading();
 
-  const run = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
+  const confirmToggle = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const reportBeforeToggle = await PodsControlCli.getConversationAwareness();
       const nextState: ConversationAwarenessState = reportBeforeToggle.state === "on" ? "off" : "on";
@@ -57,5 +53,5 @@ export async function runToggleConversationAwarenessCommand(): Promise<void> {
     }
   };
 
-  await runControlOperation("conversation-awareness", toast, run);
+  await runControlOperation("conversation-awareness", toast, confirmToggle);
 }

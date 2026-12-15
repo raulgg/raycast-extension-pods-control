@@ -4,11 +4,11 @@ import { resetStatusSubtitles, runStatusRefresh } from "./status/refresh";
 
 export default async function main({ launchType }: LaunchProps) {
   if (launchType === LaunchType.Background) {
-    await runStatusRefresh({ showFeedback: false });
+    await runStatusRefresh({ shouldShowFeedback: false });
     return;
   }
 
-  await runWithCliGuard(() => runStatusRefresh({ showFeedback: true }), {
+  await runWithCliGuard(() => runStatusRefresh({ shouldShowFeedback: true }), {
     onUnavailable: resetStatusSubtitles,
   });
 }

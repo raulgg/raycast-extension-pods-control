@@ -1,4 +1,4 @@
-import type { CliPayload } from "./types";
+import type { CliResourceOrInterruptedPayload, CliStatusPayload } from "./types";
 
 export type CliErrorCode =
   | "not-installed"
@@ -50,13 +50,13 @@ export interface CliDiagnostics {
 
 export class CliError extends Error {
   readonly code: CliErrorCode;
-  readonly payload: CliPayload | null;
+  readonly payload: CliResourceOrInterruptedPayload | null;
   readonly diagnostics: CliDiagnostics | null;
   readonly details: string;
 
   constructor(
     code: CliErrorCode,
-    payload: CliPayload | null = null,
+    payload: CliResourceOrInterruptedPayload | null = null,
     messageOverride?: string,
     diagnostics: CliDiagnostics | null = null,
     details?: string,
@@ -67,6 +67,22 @@ export class CliError extends Error {
     this.payload = payload;
     this.diagnostics = diagnostics;
     this.details = details ?? this.message;
+  }
+}
+
+export class CliStatusError extends CliError {
+  readonly statusPayload: CliStatusPayload;
+
+  constructor(
+    code: CliErrorCode,
+    statusPayload: CliStatusPayload,
+    messageOverride?: string,
+    diagnostics: CliDiagnostics | null = null,
+    details?: string,
+  ) {
+    super(code, null, messageOverride, diagnostics, details);
+    this.name = "CliStatusError";
+    this.statusPayload = statusPayload;
   }
 }
 

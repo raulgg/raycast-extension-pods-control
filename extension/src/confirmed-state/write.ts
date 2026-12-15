@@ -11,12 +11,20 @@ import {
 } from "./format";
 import { readStatusRecord } from "./read";
 import type { DeviceReadings, FeatureReading } from "../features/device-status";
+import type { ConversationAwarenessState, ListeningModes } from "../features/types";
 
-type SettledDeviceReadings = PromiseSettledResult<DeviceReadings>;
+type SettledDeviceStatus = PromiseSettledResult<DeviceReadings>;
 
-function classifyConnectionOutcome(settledDeviceReadings: SettledDeviceReadings): ConnectionOutcome | null {
-  if (settledDeviceReadings.status === "fulfilled" || !(settledDeviceReadings.reason instanceof CliError)) return null;
-  switch (settledDeviceReadings.reason.code) {
+/** The device a change was made on, and the one feature it confirmed. */
+export type ConfirmedChange =
+  | { deviceName: string | null; feature: "listeningMode"; state: ListeningModes }
+  | { deviceName: string | null; feature: "conversationAwareness"; state: ConversationAwarenessState };
+
+const READ_FAILED: FeatureReading<never> = { outcome: "read-failed" };
+
+function classifyConnectionOutcome(settledDeviceStatus: SettledDeviceStatus): ConnectionOutcome | null {
+  if (settledDeviceStatus.status === "fulfilled" || !(settledDeviceStatus.reason instanceof CliError)) return null;
+  switch (settledDeviceStatus.reason.code) {
     case "no-device":
       return "not-connected";
     case "ambiguous-device":
@@ -55,22 +63,76 @@ function createNextFeatureRecord<State>(
   };
 }
 
+function overlayConfirmedChange(
+  deviceReadings: DeviceReadings | null,
+  confirmedChange: ConfirmedChange,
+): DeviceReadings {
+  const deviceName = confirmedChange.deviceName ?? deviceReadings?.deviceName ?? null;
+  if (confirmedChange.feature === "listeningMode") {
+    return {
+      deviceName,
+      listeningMode: { outcome: "confirmed", state: confirmedChange.state },
+      conversationAwareness: deviceReadings?.conversationAwareness ?? READ_FAILED,
+    };
+  }
+  return {
+    deviceName,
+    listeningMode: deviceReadings?.listeningMode ?? READ_FAILED,
+    conversationAwareness: { outcome: "confirmed", state: confirmedChange.state },
+  };
+}
+
+function resolveNextReadings(
+  settledDeviceStatus: SettledDeviceStatus,
+  confirmedChange?: ConfirmedChange,
+): { deviceReadings: DeviceReadings; connectionOutcome: ConnectionOutcome | null } {
+  if (!confirmedChange) {
+    return {
+      deviceReadings:
+        settledDeviceStatus.status === "fulfilled"
+          ? settledDeviceStatus.value
+          : createReadingsFromReadError(settledDeviceStatus.reason),
+      connectionOutcome: classifyConnectionOutcome(settledDeviceStatus),
+    };
+  }
+
+  const deviceReadings = settledDeviceStatus.status === "fulfilled" ? settledDeviceStatus.value : null;
+  // Two different names may or may not be the same device, so keep a read that produced a feature.
+  const isDifferentDevice =
+    deviceReadings !== null &&
+    confirmedChange.deviceName !== null &&
+    deviceReadings.deviceName !== null &&
+    confirmedChange.deviceName !== deviceReadings.deviceName;
+  const hasNonFailedFeatureOutcome =
+    deviceReadings !== null &&
+    (deviceReadings.listeningMode.outcome !== "read-failed" ||
+      deviceReadings.conversationAwareness.outcome !== "read-failed");
+  if (deviceReadings && isDifferentDevice && hasNonFailedFeatureOutcome) {
+    return { deviceReadings, connectionOutcome: null };
+  }
+
+  // macOS can still report the old state right after a change, so the change wins.
+  // A rejected follow-up is not a connection outcome and does not clear the other feature.
+  return {
+    deviceReadings: overlayConfirmedChange(isDifferentDevice ? null : deviceReadings, confirmedChange),
+    connectionOutcome: null,
+  };
+}
+
 function createNextStatusRecord(
   previousRecord: StatusRecord | null,
-  settledDeviceReadings: SettledDeviceReadings,
+  settledDeviceStatus: SettledDeviceStatus,
+  confirmedChange?: ConfirmedChange,
 ): StatusRecord {
   const readFinishedAtEpochMilliseconds = Date.now();
-  const readings =
-    settledDeviceReadings.status === "fulfilled"
-      ? settledDeviceReadings.value
-      : createReadingsFromReadError(settledDeviceReadings.reason);
-  const { listeningMode, conversationAwareness } = readings;
+  const { deviceReadings, connectionOutcome } = resolveNextReadings(settledDeviceStatus, confirmedChange);
+  const { listeningMode, conversationAwareness } = deviceReadings;
   // Without a name, nothing shows that the device is another one.
-  const deviceName = readings.deviceName ?? previousRecord?.deviceName ?? null;
+  const deviceName = deviceReadings.deviceName ?? previousRecord?.deviceName ?? null;
   const sameDeviceRecord = previousRecord?.deviceName === deviceName ? previousRecord : null;
   return {
     deviceName,
-    connectionOutcome: classifyConnectionOutcome(settledDeviceReadings),
+    connectionOutcome,
     latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
     listeningMode: createNextFeatureRecord(
       sameDeviceRecord?.listeningMode,
@@ -93,11 +155,25 @@ function writeStatusRecord(statusRecord: StatusRecord): void {
   );
 }
 
-// Hold the operation lock across the read and write so concurrent changes cannot erase each other.
-export function recordDeviceStatus(settledDeviceReadings: SettledDeviceReadings): void {
+function settlePromise<Status>(deviceStatusRead: Promise<Status>): Promise<PromiseSettledResult<Status>> {
+  return deviceStatusRead.then(
+    (value) => ({ status: "fulfilled" as const, value }),
+    (reason: unknown) => ({ status: "rejected" as const, reason }),
+  );
+}
+
+// Hold the operation lock across the read and the save so concurrent changes cannot erase each other.
+// The caller starts deviceStatusRead inside that lock. A rejected read is returned, not thrown.
+// A failed save is logged and does not discard that settled read.
+export async function saveDeviceStatusRead<Status extends DeviceReadings = DeviceReadings>(
+  deviceStatusRead: Promise<Status>,
+  confirmedChange?: ConfirmedChange,
+): Promise<PromiseSettledResult<Status>> {
+  const settledDeviceStatus = await settlePromise(deviceStatusRead);
   try {
-    writeStatusRecord(createNextStatusRecord(readStatusRecord(), settledDeviceReadings));
+    writeStatusRecord(createNextStatusRecord(readStatusRecord(), settledDeviceStatus, confirmedChange));
   } catch (error) {
     console.error("Failed to save the status record", error);
   }
+  return settledDeviceStatus;
 }

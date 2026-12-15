@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { createConfirmedDeviceStatus } from "../fixtures/device-status";
 import { createSupportDirectory } from "../fixtures/support-directory";
 import { isCliInstalled } from "@/cli/discovery";
-import { recordDeviceStatus } from "@/confirmed-state/write";
+import { saveDeviceStatusRead } from "@/confirmed-state/write";
 import PodsStatusWidget from "@/widgets/status";
 
 vi.mock("@/cli/discovery", () => ({ isCliInstalled: vi.fn() }));
@@ -50,7 +50,7 @@ test.skipIf(process.platform !== "darwin")(
   "a write to the status record makes the mounted Pods Status widget re-read it",
   async () => {
     using support = createSupportDirectory();
-    recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on") });
+    await saveDeviceStatusRead(Promise.resolve(createConfirmedDeviceStatus("transparency", "on")));
     vi.mocked(isCliInstalled).mockReturnValue(true);
     vi.mocked(launchCommand).mockResolvedValue();
     using view = createWidgetView();
@@ -59,7 +59,7 @@ test.skipIf(process.platform !== "darwin")(
 
     expect(view.rowTexts()).toEqual(["AirPods Pro", "Transparency ○", "On ●"]);
 
-    recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("noise-cancellation", "on") });
+    await saveDeviceStatusRead(Promise.resolve(createConfirmedDeviceStatus("noise-cancellation", "on")));
 
     expect(await view.waitForRowTexts(["AirPods Pro", "Noise Cancellation ●", "On ●"])).toEqual([
       "AirPods Pro",

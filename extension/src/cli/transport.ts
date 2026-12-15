@@ -1,15 +1,28 @@
 import { execFile, type ExecFileOptions } from "child_process";
 import { findCliPath } from "./discovery";
-import { CliError, ERROR_MESSAGES, toErrorCode, type CliDiagnostics, type CliProcessFailureKind } from "./errors";
-import { parseCliPayload } from "./protocol";
-import type { CliPayload } from "./types";
+import {
+  CliError,
+  CliStatusError,
+  ERROR_MESSAGES,
+  toErrorCode,
+  type CliDiagnostics,
+  type CliErrorCode,
+  type CliProcessFailureKind,
+} from "./errors";
+import { parseCliResourcePayload, parseCliStatusPayload } from "./protocol";
+import type {
+  CliInterruptedPayload,
+  CliResourceOrInterruptedPayload,
+  CliResourcePayload,
+  CliStatusPayload,
+} from "./types";
 
 // Allow time for the device to settle before the CLI confirms a change.
 const CLI_TIMEOUT_MS = 15000;
 const CLI_KILL_GRACE_MS = 2000;
 const CLI_MAX_BUFFER_BYTES = 64 * 1024;
-const CLI_DIAGNOSTIC_LIMIT = 4096;
-const CLI_TOKEN_LIMIT = 80;
+const CLI_DIAGNOSTIC_LIMIT_CHARS = 4096;
+const CLI_TOKEN_LIMIT_CHARS = 80;
 
 interface ExecError extends Error {
   code?: number | string | null;
@@ -86,11 +99,11 @@ function diagnosticsFor(
   error: ExecError,
   stderr: string,
   timedOut: boolean,
-  payload: CliPayload | null,
+  payload: CliResourcePayload | CliStatusPayload | CliInterruptedPayload | null,
 ): CliDiagnostics {
   return {
     kind: processFailureKind(error, timedOut),
-    stderr: boundedText(stderr, CLI_DIAGNOSTIC_LIMIT),
+    stderr: boundedText(stderr, CLI_DIAGNOSTIC_LIMIT_CHARS),
     exitCode: typeof error.code === "number" || typeof error.code === "string" ? error.code : null,
     signal:
       typeof error.signal === "number" || typeof error.signal === "string"
@@ -127,17 +140,70 @@ function processFailureMessage(diagnostics: CliDiagnostics): string {
 }
 
 function unknownTokenMessage(payloadError: string | undefined, diagnostics: CliDiagnostics | null): string {
-  const token = payloadError ? boundedText(payloadError, CLI_TOKEN_LIMIT) : "";
+  const token = payloadError ? boundedText(payloadError, CLI_TOKEN_LIMIT_CHARS) : "";
   const lead = token ? `The pods-control CLI reported "${token}".` : ERROR_MESSAGES.unknown;
   return withDiagnostics(lead, diagnostics);
 }
 
-function invalidResponse(payload: CliPayload | null = null, diagnostics: CliDiagnostics | null = null): never {
+function throwInvalidResponse(
+  payload: CliResourceOrInterruptedPayload | null = null,
+  diagnostics: CliDiagnostics | null = null,
+): never {
   const message = withDiagnostics(ERROR_MESSAGES["invalid-response"], diagnostics);
   throw new CliError("invalid-response", payload, message, diagnostics);
 }
 
-export async function runCli(args: string[]): Promise<CliPayload> {
+type CommandPayload = CliResourcePayload | CliStatusPayload;
+
+function isNoOpPayload(payload: { result: string }): payload is CliResourcePayload {
+  return payload.result === "no-op";
+}
+
+function throwUnlessOk<Payload extends CommandPayload>(
+  payload: Payload | CliInterruptedPayload,
+  diagnostics: CliDiagnostics | null,
+  throwCommandError: (
+    code: CliErrorCode,
+    payload: Payload,
+    messageOverride: string | undefined,
+    diagnostics: CliDiagnostics | null,
+    details?: string,
+  ) => never,
+): asserts payload is Payload & { result: "ok" } {
+  if (payload.result === "interrupted") {
+    const message = diagnostics
+      ? processFailureMessage({ ...diagnostics, kind: "killed" })
+      : `The pods-control CLI was interrupted by signal ${payload.signal}.`;
+    throw new CliError("unknown", payload, message, diagnostics);
+  }
+  if (isNoOpPayload(payload)) {
+    throw new CliError("no-op", payload, undefined, diagnostics);
+  }
+  if (payload.result !== "ok") {
+    const code = toErrorCode(payload.error);
+    if (!diagnostics) {
+      throwCommandError(code, payload, code === "unknown" ? unknownTokenMessage(payload.error, null) : undefined, null);
+    }
+    if (code === "unknown") {
+      throwCommandError(code, payload, unknownTokenMessage(payload.error, diagnostics), diagnostics);
+    }
+    const message = ERROR_MESSAGES[code];
+    throwCommandError(code, payload, message, diagnostics, withDiagnostics(message, diagnostics));
+  }
+}
+
+async function executeCli<Payload extends CommandPayload>(
+  args: string[],
+  parsePayload: (stdout: string) => Payload | CliInterruptedPayload | null,
+  selectFailurePayload: (payload: Payload | CliInterruptedPayload | null) => CliResourceOrInterruptedPayload | null,
+  throwCommandError: (
+    code: CliErrorCode,
+    payload: Payload,
+    messageOverride: string | undefined,
+    diagnostics: CliDiagnostics | null,
+    details?: string,
+  ) => never,
+): Promise<Payload> {
   const cliPath = findCliPath();
   if (!cliPath) {
     throw new CliError("not-installed");
@@ -148,47 +214,44 @@ export async function runCli(args: string[]): Promise<CliPayload> {
     maxBuffer: CLI_MAX_BUFFER_BYTES,
   });
   const rawResponse = stdout.trim();
-  const payload = parseCliPayload(stdout, args);
+  const payload = parsePayload(stdout);
 
   if (error) {
     const diagnostics = diagnosticsFor(error, stderr, timedOut, payload);
 
     // Partial output from an interrupted process cannot confirm a result.
     if (diagnostics.kind === "timeout" || diagnostics.kind === "max-buffer" || diagnostics.kind === "killed") {
-      throw new CliError("unknown", payload, processFailureMessage(diagnostics), diagnostics);
+      throw new CliError("unknown", selectFailurePayload(payload), processFailureMessage(diagnostics), diagnostics);
     }
 
-    if (rawResponse && !payload) invalidResponse(null, diagnostics);
-
-    if (payload?.result === "no-op") {
-      throw new CliError("no-op", payload, undefined, diagnostics);
-    }
-    if (payload?.result === "interrupted") {
-      throw new CliError("unknown", payload, processFailureMessage({ ...diagnostics, kind: "killed" }), diagnostics);
-    }
-    if (payload?.result === "error") {
-      const code = toErrorCode(payload.error);
-      if (code === "unknown") {
-        throw new CliError(code, payload, unknownTokenMessage(payload.error, diagnostics), diagnostics);
-      }
-      const message = ERROR_MESSAGES[code];
-      throw new CliError(code, payload, message, diagnostics, withDiagnostics(message, diagnostics));
-    }
-
+    if (rawResponse && !payload) throwInvalidResponse(null, diagnostics);
+    if (payload) throwUnlessOk(payload, diagnostics, throwCommandError);
     throw new CliError("unknown", null, processFailureMessage(diagnostics), diagnostics);
   }
 
-  if (!payload) invalidResponse();
-  if (payload.result === "no-op") {
-    throw new CliError("no-op", payload);
-  }
-  if (payload.result === "interrupted") {
-    throw new CliError("unknown", payload, `The pods-control CLI was interrupted by signal ${payload.signal}.`);
-  }
-  if (payload.result !== "ok") {
-    const code = toErrorCode(payload.error);
-    throw new CliError(code, payload, code === "unknown" ? unknownTokenMessage(payload.error, null) : undefined);
-  }
-
+  if (!payload) throwInvalidResponse();
+  throwUnlessOk(payload, null, throwCommandError);
   return payload;
+}
+
+export function runCliResource(args: string[]): Promise<CliResourcePayload> {
+  return executeCli(
+    args,
+    (stdout) => parseCliResourcePayload(stdout, args),
+    (payload) => payload,
+    (code, payload, messageOverride, diagnostics, details) => {
+      throw new CliError(code, payload, messageOverride, diagnostics, details);
+    },
+  );
+}
+
+export function runCliStatus(): Promise<CliStatusPayload> {
+  return executeCli(
+    ["status"],
+    parseCliStatusPayload,
+    (payload) => (payload?.result === "interrupted" ? payload : null),
+    (code, payload, messageOverride, diagnostics, details) => {
+      throw new CliStatusError(code, payload, messageOverride, diagnostics, details);
+    },
+  );
 }

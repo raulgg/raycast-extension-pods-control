@@ -5,10 +5,10 @@ import { createFakeCli } from "../fixtures/fake-cli";
 import { createSupportDirectory } from "../fixtures/support-directory";
 import { getDeviceStatus } from "@/cli/client";
 import { CliError } from "@/cli/errors";
-import { runCli } from "@/cli/transport";
+import { runCliResource } from "@/cli/transport";
 import { readInstalledVersion } from "@/cli/version";
 import { readStatusRecord } from "@/confirmed-state/read";
-import { recordDeviceStatus } from "@/confirmed-state/write";
+import { saveDeviceStatusRead } from "@/confirmed-state/write";
 
 const mockGetPreferenceValues = vi.mocked(getPreferenceValues);
 
@@ -21,7 +21,7 @@ async function installFakeCli(body: string) {
 test("rejects malformed JSON from a real CLI process", async () => {
   await using cli = await installFakeCli("printf '%s' 'not json'");
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
@@ -32,7 +32,7 @@ test("rejects malformed JSON from a real CLI process", async () => {
 test("rejects a successful response missing its command-specific state", async () => {
   await using cli = await installFakeCli('printf \'%s\' \'{"result":"ok","device":"AirPods"}\'');
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
@@ -45,7 +45,7 @@ test("passes the command arguments and JSON flag to a real CLI process", async (
     'test "$1" = listening-mode\ntest "$2" = set\ntest "$3" = adaptive\ntest "$4" = --json\nprintf \'%s\' \'{"device":"AirPods","listeningMode":"adaptive","result":"ok"}\'',
   );
 
-  const result = runCli(["listening-mode", "set", "adaptive"]);
+  const result = runCliResource(["listening-mode", "set", "adaptive"]);
 
   await expect(result).resolves.toEqual({
     device: "AirPods",
@@ -59,7 +59,7 @@ test("keeps stderr diagnostics while preserving a known error", async () => {
     'printf \'%s\' \'{"device":null,"error":"no-device","listeningMode":null,"result":"error"}\'\nprintf \'%s\' \'CLI could not find a connected device\' >&2\nexit 1',
   );
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "no-device",
@@ -75,7 +75,7 @@ test("keeps stderr diagnostics while preserving a known error", async () => {
 test("keeps stderr and exit status for an unknown real-process failure", async () => {
   await using cli = await installFakeCli("printf '%s' 'CLI failed unexpectedly' >&2\nexit 70");
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "unknown",
@@ -92,7 +92,7 @@ test("keeps stderr and exit status for an unknown real-process failure", async (
 test("reports a real process signal separately from the timeout path", async () => {
   await using cli = await installFakeCli("kill -TERM $$");
 
-  const result = runCli(["conversation-awareness", "get"]);
+  const result = runCliResource(["conversation-awareness", "get"]);
 
   await expect(result).rejects.toBeInstanceOf(CliError);
   await expect(result).rejects.toMatchObject({
@@ -122,7 +122,7 @@ test("reads the installed CLI version from plain --version output of a real proc
 
 test("a failed status read that names another device drops the last confirmed states of the old one", async () => {
   using support = createSupportDirectory();
-  recordDeviceStatus({ status: "fulfilled", value: createConfirmedDeviceStatus("transparency", "on", "AirPods Pro") });
+  await saveDeviceStatusRead(Promise.resolve(createConfirmedDeviceStatus("transparency", "on", "AirPods Pro")));
   const payload = JSON.stringify({
     result: "error",
     error: "read-error",
@@ -142,8 +142,7 @@ test("a failed status read that names another device drops the last confirmed st
   });
   await using cli = await installFakeCli(`printf '%s' '${payload}'\nexit 5`);
 
-  const [settledDeviceStatus] = await Promise.allSettled([getDeviceStatus()]);
-  recordDeviceStatus(settledDeviceStatus);
+  await saveDeviceStatusRead(getDeviceStatus());
 
   expect(readStatusRecord()).toMatchObject({
     deviceName: "Beats Fit Pro",

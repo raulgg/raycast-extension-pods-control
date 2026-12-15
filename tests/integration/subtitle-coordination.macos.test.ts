@@ -66,7 +66,7 @@ test.skipIf(process.platform !== "darwin")("clears the subtitle when the confirm
   expectConsoleError("Failed to update the command subtitle", error);
   mockUpdateCommandMetadata.mockRejectedValueOnce(error);
 
-  await runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
+  await runSetListeningModeCommand("noise-cancellation", { shouldUpdateCycleSubtitle: true });
 
   expect(PodsControlCli.setListeningMode).toHaveBeenCalledWith("noise-cancellation");
   expect(mockUpdateCommandMetadata.mock.calls.map(([metadata]) => metadata)).toEqual([
@@ -94,7 +94,7 @@ test.skipIf(process.platform !== "darwin")(
       }
     });
 
-    await runSetListeningModeCommand("adaptive", { updateCycleSubtitle: true });
+    await runSetListeningModeCommand("adaptive", { shouldUpdateCycleSubtitle: true });
 
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Adaptive ◑ · CA Off ○̸" });
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Adaptive ◑" });
@@ -116,7 +116,7 @@ test.skipIf(process.platform !== "darwin")(
     const running: Promise<unknown>[] = [refreshPromise];
     try {
       await vi.waitFor(() => expect(PodsControlCli.getDeviceStatus).toHaveBeenCalledOnce());
-      const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
+      const controlPromise = runSetListeningModeCommand("noise-cancellation", { shouldUpdateCycleSubtitle: true });
       running.push(controlPromise);
       await Promise.resolve();
 
@@ -184,7 +184,7 @@ test.skipIf(process.platform !== "darwin")(
     const setResult = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.setListeningMode).mockReturnValue(setResult.promise);
 
-    const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
+    const controlPromise = runSetListeningModeCommand("noise-cancellation", { shouldUpdateCycleSubtitle: true });
     const running: Promise<unknown>[] = [controlPromise];
     try {
       await vi.waitFor(() => expect(PodsControlCli.setListeningMode).toHaveBeenCalledOnce());
@@ -229,7 +229,7 @@ test.skipIf(process.platform !== "darwin")(
       }),
     );
 
-    await runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
+    await runSetListeningModeCommand("noise-cancellation", { shouldUpdateCycleSubtitle: true });
 
     const metadataCallCountAfterSet = mockUpdateCommandMetadata.mock.calls.length;
 
@@ -348,7 +348,7 @@ test.skipIf(process.platform !== "darwin")(
     const setResult = deferred<ConfirmedStateReport<ListeningModes>>();
     vi.mocked(PodsControlCli.setListeningMode).mockReturnValue(setResult.promise);
 
-    const controlPromise = runSetListeningModeCommand("noise-cancellation", { updateCycleSubtitle: true });
+    const controlPromise = runSetListeningModeCommand("noise-cancellation", { shouldUpdateCycleSubtitle: true });
     const lockPath = join(supportDirectory.path, "subtitle-operation.lock");
     try {
       await vi.waitFor(() => expect(PodsControlCli.setListeningMode).toHaveBeenCalledOnce());

@@ -8,15 +8,16 @@ import {
   setConversationAwareness,
   setListeningMode,
 } from "@/cli/client";
-import { CliError } from "@/cli/errors";
-import { runCli } from "@/cli/transport";
+import { CliError, CliStatusError } from "@/cli/errors";
+import { runCliResource, runCliStatus } from "@/cli/transport";
 
 vi.mock("@/cli/transport", async (importOriginal) => {
   const actual = await importOriginal<typeof CliModule>();
-  return { ...actual, runCli: vi.fn() };
+  return { ...actual, runCliResource: vi.fn(), runCliStatus: vi.fn() };
 });
 
-const mockRunCli = vi.mocked(runCli);
+const mockRunCli = vi.mocked(runCliResource);
+const mockRunCliStatus = vi.mocked(runCliStatus);
 
 test.each([
   ["off", "off"],
@@ -71,7 +72,7 @@ test("uses a bare CLI cycle when no selected set is supplied", async () => {
 });
 
 test("reads the listed device's name and both features with one status call", async () => {
-  mockRunCli.mockResolvedValue({
+  mockRunCliStatus.mockResolvedValue({
     result: "ok",
     devices: [
       {
@@ -91,14 +92,15 @@ test("reads the listed device's name and both features with one status call", as
     listeningMode: { outcome: "confirmed", state: "noise-cancellation" },
     conversationAwareness: { outcome: "confirmed", state: "on" },
   });
-  expect(mockRunCli.mock.calls).toEqual([[["status"]]]);
+  expect(mockRunCliStatus).toHaveBeenCalledOnce();
+  expect(mockRunCli).not.toHaveBeenCalled();
 });
 
 test.each([
   { name: "isn't the audio output", isSelectedAudioOutput: false },
   { name: "isn't confirmed as the audio output", isSelectedAudioOutput: null },
 ])("uses the only listed device when it $name", async ({ isSelectedAudioOutput }) => {
-  mockRunCli.mockResolvedValue({
+  mockRunCliStatus.mockResolvedValue({
     result: "ok",
     devices: [
       { device: "AirPods Pro", isSelectedAudioOutput, listeningMode: "transparency", conversationAwareness: null },
@@ -116,7 +118,7 @@ test.each([
 });
 
 test("uses the audio output when several devices are listed", async () => {
-  mockRunCli.mockResolvedValue({
+  mockRunCliStatus.mockResolvedValue({
     result: "ok",
     devices: [
       { device: "Studio Beats", isSelectedAudioOutput: null, listeningMode: "adaptive" },
@@ -130,7 +132,7 @@ test("uses the audio output when several devices are listed", async () => {
 });
 
 test("finds Multiple devices connected when none of several is confirmed as the audio output", async () => {
-  mockRunCli.mockResolvedValue({
+  mockRunCliStatus.mockResolvedValue({
     result: "ok",
     devices: [
       { device: "Studio Beats", isSelectedAudioOutput: false, listeningMode: "adaptive" },
@@ -157,7 +159,7 @@ test.each([
   },
   { name: "an unknown state", entry: { conversationAwareness: "automatic" }, outcome: "read-failed" },
 ])("reads Conversation Awareness as $outcome when it is $name", async ({ entry, outcome }) => {
-  mockRunCli.mockResolvedValue({
+  mockRunCliStatus.mockResolvedValue({
     result: "ok",
     devices: [{ device: "AirPods Pro", isSelectedAudioOutput: true, listeningMode: "transparency", ...entry }],
   });
@@ -183,7 +185,7 @@ test.each([
     outcome: "read-failed",
   })),
 ])("reads the listening mode as $outcome when it is $name", async ({ entry, outcome }) => {
-  mockRunCli.mockResolvedValue({
+  mockRunCliStatus.mockResolvedValue({
     result: "ok",
     devices: [{ device: "AirPods Pro", isSelectedAudioOutput: true, conversationAwareness: "on", ...entry }],
   });
@@ -218,7 +220,9 @@ test.each([
     isConfirmedAudioOutput: true,
   },
 ])("names $name when the status read fails for every device", async ({ devices, isConfirmedAudioOutput }) => {
-  mockRunCli.mockRejectedValue(new CliError("read-error", { result: "error", error: "read-error", devices }));
+  mockRunCliStatus.mockRejectedValue(
+    new CliStatusError("read-error", { result: "error", error: "read-error", devices }),
+  );
 
   const result = getDeviceStatus();
 
@@ -237,8 +241,8 @@ test.each([
     devices: [createUnreadDevice("AirPods Pro"), createUnreadDevice("Beats Fit Pro")],
   },
 ])("rejects with the original read error when it $name", async ({ devices }) => {
-  const readError = new CliError("read-error", { result: "error", error: "read-error", devices });
-  mockRunCli.mockRejectedValue(readError);
+  const readError = new CliStatusError("read-error", { result: "error", error: "read-error", devices });
+  mockRunCliStatus.mockRejectedValue(readError);
 
   const result = getDeviceStatus();
 

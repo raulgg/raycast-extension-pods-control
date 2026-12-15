@@ -219,7 +219,7 @@ test.skipIf(process.platform !== "darwin")("stays silent when a background refre
   using supportDirectory = createSupportDirectory();
   stubFailedStatusRead(new CliError("no-device"));
 
-  await runStatusRefresh({ showFeedback: false });
+  await runStatusRefresh({ shouldShowFeedback: false });
 
   expect(mockShowToast).not.toHaveBeenCalled();
   expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Not connected" });
@@ -281,7 +281,7 @@ test.skipIf(process.platform !== "darwin")("stays silent on a scheduled refresh"
   using supportDirectory = createSupportDirectory();
   stubDeviceStatus(CONFIRMED_STATUS);
 
-  await runStatusRefresh({ showFeedback: false });
+  await runStatusRefresh({ shouldShowFeedback: false });
 
   expect(mockShowToast).not.toHaveBeenCalled();
   expect(mockLaunchCommand).toHaveBeenCalledTimes(2);
@@ -298,7 +298,7 @@ test.skipIf(process.platform !== "darwin")(
     expectConsoleError("Failed to dispatch Toggle Conversation Awareness subtitle refresh", conversationError);
     mockLaunchCommand.mockRejectedValueOnce(listeningError).mockRejectedValueOnce(conversationError);
 
-    await runStatusRefresh({ showFeedback: false });
+    await runStatusRefresh({ shouldShowFeedback: false });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   },
@@ -312,7 +312,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(mockShowToast).toHaveBeenCalledWith({
       style: Toast.Style.Animated,
@@ -335,7 +335,7 @@ test.skipIf(process.platform !== "darwin")(
     mockShowToast.mockResolvedValueOnce(toast);
     mockLaunchCommand.mockRejectedValueOnce(error);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(toast.style).toBe(Toast.Style.Failure);
     expect(toast.message).toBe(
@@ -360,7 +360,7 @@ test.skipIf(process.platform !== "darwin")(
     mockShowToast.mockResolvedValueOnce(toast);
     mockLaunchCommand.mockRejectedValueOnce(launchError);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(toast.style).toBe(Toast.Style.Failure);
     expect(toast.title).toBe("Could not refresh subtitles");
@@ -380,7 +380,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(toast.style).toBe(Toast.Style.Success);
     expect(toast.title).toBe("Status read");
@@ -399,7 +399,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Noise Cancellation ●" });
     expect(toast.style).toBe(Toast.Style.Success);
@@ -421,7 +421,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(toast.style).toBe(Toast.Style.Failure);
     expect(toast.title).toBe("Status partially read");
@@ -439,7 +439,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "CA On ●" });
     expect(toast.style).toBe(Toast.Style.Failure);
@@ -459,7 +459,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(toast.style).toBe(Toast.Style.Failure);
     expect(toast.title).toBe("Status partially read");
@@ -483,7 +483,7 @@ test.skipIf(process.platform !== "darwin")(
     const toast = makeToast();
     mockShowToast.mockResolvedValueOnce(toast);
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(mockUpdateCommandMetadata).toHaveBeenCalledWith({ subtitle: "Pods Control" });
     expect(toast.style).toBe(Toast.Style.Failure);
@@ -502,7 +502,7 @@ test.skipIf(process.platform !== "darwin")(
     mockShowToast.mockResolvedValueOnce(toast);
     stubFailedStatusRead(new CliError("no-device"));
 
-    await runStatusRefresh({ showFeedback: true });
+    await runStatusRefresh({ shouldShowFeedback: true });
 
     expect(toast.style).toBe(Toast.Style.Success);
     expect(toast.primaryAction).toBeUndefined();
@@ -536,7 +536,7 @@ test.skipIf(process.platform !== "darwin").each([
   mockShowToast.mockResolvedValueOnce(toast);
   stub();
 
-  await runStatusRefresh({ showFeedback: true });
+  await runStatusRefresh({ shouldShowFeedback: true });
 
   expect(toast.style).toBe(Toast.Style.Failure);
   expect(toast.title).toBe("Failed to read status");
@@ -550,7 +550,7 @@ test.skipIf(process.platform !== "darwin")("still reports subtitle dispatch fail
   stubFailedStatusRead(new CliError("no-device"));
   mockLaunchCommand.mockRejectedValueOnce(new Error("Cycle Listening Mode is disabled"));
 
-  await runStatusRefresh({ showFeedback: true });
+  await runStatusRefresh({ shouldShowFeedback: true });
 
   expect(toast.style).toBe(Toast.Style.Failure);
   expect(toast.title).toBe("Could not refresh subtitles");

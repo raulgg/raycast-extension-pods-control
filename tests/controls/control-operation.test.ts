@@ -3,7 +3,7 @@ import { accessSync, statSync } from "fs";
 import { Clipboard, getPreferenceValues, showToast, type Toast } from "@raycast/api";
 import { expect, vi, type Mock, test } from "vitest";
 import type * as Fs from "fs";
-import { runCli } from "@/cli/transport";
+import { runCliResource } from "@/cli/transport";
 import { showCliFailure } from "@/controls/control-operation";
 import { ToastManager } from "@/feedback/toast-manager";
 
@@ -38,7 +38,7 @@ test("shows the short message for a known CLI error and copies its diagnostics",
   });
   const toast = new ToastManager({ loading: "Reading...", success: "Read", failure: "Failed to read" });
 
-  const error = await runCli(["listening-mode", "get"]).catch((reason: unknown) => reason);
+  const error = await runCliResource(["listening-mode", "get"]).catch((reason: unknown) => reason);
   await showCliFailure(toast, error);
 
   const options = vi.mocked(showToast).mock.calls[0][0] as unknown as Toast.Options;

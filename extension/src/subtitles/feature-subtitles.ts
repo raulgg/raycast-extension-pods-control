@@ -1,16 +1,10 @@
 import * as PodsControlCli from "../cli/client";
 import { type SubtitleRevision } from "../commands/launch-context";
-import { recordDeviceStatus } from "../confirmed-state/write";
+import { saveDeviceStatusRead } from "../confirmed-state/write";
 import { selectConfirmedStates } from "../features/device-status";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleOperation } from "../subtitles/coordination";
-import type { ConversationAwarenessState, ListeningModes, ConfirmedStates } from "../features/types";
-
-async function readAndRecordConfirmedStates(): Promise<ConfirmedStates> {
-  const [settledDeviceStatus] = await Promise.allSettled([PodsControlCli.getDeviceStatus()]);
-  recordDeviceStatus(settledDeviceStatus);
-  return selectConfirmedStates(settledDeviceStatus);
-}
+import type { ConversationAwarenessState, ListeningModes } from "../features/types";
 
 export async function publishListeningModeSubtitle(
   mode: ListeningModes | null,
@@ -37,7 +31,7 @@ export async function publishConversationAwarenessSubtitle(
 export async function refreshListeningModeSubtitle(): Promise<void> {
   try {
     await withSubtitleOperation("listening-mode", async (revision) => {
-      const { listeningMode } = await readAndRecordConfirmedStates();
+      const { listeningMode } = selectConfirmedStates(await saveDeviceStatusRead(PodsControlCli.getDeviceStatus()));
       await publishListeningModeSubtitle(listeningMode, revision);
     });
   } catch (error) {
@@ -48,7 +42,9 @@ export async function refreshListeningModeSubtitle(): Promise<void> {
 export async function refreshConversationAwarenessSubtitle(): Promise<void> {
   try {
     await withSubtitleOperation("conversation-awareness", async (revision) => {
-      const { conversationAwareness } = await readAndRecordConfirmedStates();
+      const { conversationAwareness } = selectConfirmedStates(
+        await saveDeviceStatusRead(PodsControlCli.getDeviceStatus()),
+      );
       await publishConversationAwarenessSubtitle(conversationAwareness, revision);
     });
   } catch (error) {

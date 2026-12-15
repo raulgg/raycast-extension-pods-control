@@ -2,7 +2,7 @@ import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import * as PodsControlCli from "../cli/client";
 import { type SubtitleRevision } from "../commands/launch-context";
 import { CYCLE_LISTENING_MODE_COMMAND_NAME, TOGGLE_CONVERSATION_AWARENESS_COMMAND_NAME } from "../commands/names";
-import { recordDeviceStatus } from "../confirmed-state/write";
+import { saveDeviceStatusRead } from "../confirmed-state/write";
 import { selectConfirmedStates, type SettledDeviceStatus } from "../features/device-status";
 import { formatStatusSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleSnapshotOperation } from "../subtitles/coordination";
@@ -89,8 +89,7 @@ async function publishStatusSubtitle(
 export async function refreshStatus(): Promise<StatusRefreshResult> {
   try {
     return await withSubtitleSnapshotOperation(async (revision) => {
-      const [settledDeviceStatus] = await Promise.allSettled([PodsControlCli.getDeviceStatus()]);
-      recordDeviceStatus(settledDeviceStatus);
+      const settledDeviceStatus = await saveDeviceStatusRead(PodsControlCli.getDeviceStatus());
 
       await publishStatusSubtitle(settledDeviceStatus, revision);
 
@@ -110,8 +109,8 @@ export async function refreshStatus(): Promise<StatusRefreshResult> {
   }
 }
 
-export async function runStatusRefresh({ showFeedback }: { showFeedback: boolean }): Promise<void> {
-  const toast = showFeedback
+export async function runStatusRefresh({ shouldShowFeedback }: { shouldShowFeedback: boolean }): Promise<void> {
+  const toast = shouldShowFeedback
     ? await showToast({
         style: Toast.Style.Animated,
         title: "Reading status...",

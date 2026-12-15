@@ -41,7 +41,7 @@ test("uses the guarded CLI workflow when Cycle cannot be launched", async () => 
   await setListeningMode("noise-cancellation");
 
   expect(promptForCliInstallation).not.toHaveBeenCalled();
-  expect(runSetListeningModeCommand).toHaveBeenCalledWith("noise-cancellation", { updateCycleSubtitle: false });
+  expect(runSetListeningModeCommand).toHaveBeenCalledWith("noise-cancellation", { shouldUpdateCycleSubtitle: false });
 });
 
 test.each(["noise-cancellation", "transparency", "adaptive", "off"] as const)(
