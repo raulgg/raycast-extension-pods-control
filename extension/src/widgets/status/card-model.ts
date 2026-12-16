@@ -1,4 +1,4 @@
-import type { ConfirmedStateStore } from "../../confirmed-state/format";
+import type { StatusRecord } from "../../confirmed-state/format";
 
 export type CommandAction =
   "cycle-listening-mode" | "toggle-conversation-awareness" | "refresh-pods-status" | "manage-cli";
@@ -65,7 +65,8 @@ export interface RowsCard {
 export type Card = EmptyCard | RowsCard;
 
 export interface CardSourceFacts {
-  store: ConfirmedStateStore;
+  /** Null means nothing has been read yet. */
+  statusRecord: StatusRecord | null;
   isStatusRefreshRequestPending: boolean;
   isRefreshPodsStatusTurnedOff: boolean;
   isCliInstalled: boolean;

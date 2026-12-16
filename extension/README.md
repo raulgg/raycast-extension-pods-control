@@ -57,7 +57,7 @@ The card shows the device's name, then its confirmed **Listening Mode** and **Co
 - **A clock at the end of a row**: the value may be out of date, because the latest read failed or Refresh Pods Status is turned off. Hover over the clock to see when the value was confirmed and why.
 - **—**: there's no confirmed value yet, or the latest read failed and there's no earlier value to show.
 
-If no device is connected, or several are, the card shows **Not connected** or **Multiple devices** instead, with a row that opens **Bluetooth Settings**. If the CLI isn't installed or Refresh Pods Status is turned off, the card says so, with a row that opens **Manage CLI** or **Extension Settings**.
+If no device is connected, the card shows **Not connected** instead. If several are connected and none of them is the audio output, it shows **Multiple devices**. Both have a row that opens **Bluetooth Settings**. If the CLI isn't installed or Refresh Pods Status is turned off, the card says so, with a row that opens **Manage CLI** or **Extension Settings**.
 
 When Raycast refreshes the card, it has **Refresh Pods Status** read the device in the background, unless a read finished in the last 10 seconds, so keep that command turned on.
 
@@ -82,9 +82,11 @@ Open **Manage CLI** from Raycast or click **CLI not installed** on the widget. I
 
 Already installed? Check **CLI Path** in the extension preferences. Leave it blank for automatic detection, or enter the full path to the executable. **Manage CLI** also suggests repairs for incomplete or unlinked Homebrew installs. After a repair, choose **Refresh**.
 
-### "Not connected"
+### "Not connected" or "Multiple devices"
 
-**Refresh Pods Status** and the Pods Status widget report **Not connected** if no AirPods or Beats are connected, or **Multiple devices** if several are. Open **Bluetooth Settings** and connect just the pair you want to control. The extension does not choose between devices.
+**Not connected** means no AirPods or Beats are connected to your Mac. Connect them in **Bluetooth Settings**.
+
+With several pairs connected, **Refresh Pods Status** and the Pods Status widget use the one that is the audio output. They report **Multiple devices** if none of them is. Choose the pair you want as the audio output, or disconnect the others. If a command still reports several devices, disconnect the others.
 
 ### Adaptive or Conversation Awareness is not supported
 

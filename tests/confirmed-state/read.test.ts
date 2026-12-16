@@ -2,68 +2,97 @@ import { writeFileSync } from "fs";
 import { join } from "path";
 import { expect, test } from "vitest";
 import { createSupportDirectory } from "../fixtures/support-directory";
-import { readConfirmedStateStore } from "@/confirmed-state/read";
+import { readStatusRecord } from "@/confirmed-state/read";
 
-const NOTHING_READ = { listeningMode: null, conversationAwareness: null };
-
-const READ_LISTENING_MODE = {
-  lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: 1_765_463_520_000 },
-  latestReadOutcome: null,
+const STATUS_RECORD = {
   deviceName: "AirPods Pro",
+  connectionOutcome: null,
   latestReadFinishedAtEpochMilliseconds: 1_765_463_520_000,
+  listeningMode: {
+    lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: 1_765_463_520_000 },
+    latestReadOutcome: "confirmed",
+  },
+  conversationAwareness: { lastConfirmed: null, latestReadOutcome: "not-supported" },
 };
 
-test("reads a store that holds a feature's last confirmed state", () => {
+test("reads a saved status record", () => {
   using support = createSupportDirectory();
-  writeFileSync(
-    join(support.path, "confirmed-state.json"),
-    JSON.stringify({ formatVersion: 1, listeningMode: READ_LISTENING_MODE, conversationAwareness: null }),
-  );
+  writeFileSync(join(support.path, "confirmed-state.json"), JSON.stringify({ formatVersion: 2, ...STATUS_RECORD }));
 
-  const store = readConfirmedStateStore();
+  const statusRecord = readStatusRecord();
 
-  expect(store).toEqual({ listeningMode: READ_LISTENING_MODE, conversationAwareness: null });
+  expect(statusRecord).toEqual(STATUS_RECORD);
 });
 
-test("reads a missing store as not read yet", () => {
+test("reads a missing file as not read yet", () => {
   using support = createSupportDirectory();
 
-  const store = readConfirmedStateStore();
+  const statusRecord = readStatusRecord();
 
-  expect(store).toEqual(NOTHING_READ);
+  expect(statusRecord).toBeNull();
 });
 
 test.each([
-  { name: "malformed JSON", contents: '{"formatVersion":1,' },
+  { name: "malformed JSON", contents: '{"formatVersion":2,' },
   { name: "JSON that is not an object", contents: "null" },
   {
-    name: "an unknown format version",
-    contents: JSON.stringify({ formatVersion: 2, listeningMode: READ_LISTENING_MODE, conversationAwareness: null }),
-  },
-  {
-    name: "an unknown listening mode",
+    name: "format version 1",
     contents: JSON.stringify({
       formatVersion: 1,
       listeningMode: {
-        ...READ_LISTENING_MODE,
-        lastConfirmed: { state: "future-mode", confirmedAtEpochMilliseconds: 1 },
+        lastConfirmed: { state: "transparency", confirmedAtEpochMilliseconds: 1_765_463_520_000 },
+        latestReadOutcome: null,
+        deviceName: "AirPods Pro",
+        latestReadFinishedAtEpochMilliseconds: 1_765_463_520_000,
       },
       conversationAwareness: null,
     }),
   },
+  { name: "an unknown format version", contents: JSON.stringify({ formatVersion: 3, ...STATUS_RECORD }) },
   {
-    name: "an unknown read outcome",
+    name: "a device name that is not text",
+    contents: JSON.stringify({ formatVersion: 2, ...STATUS_RECORD, deviceName: 1 }),
+  },
+  {
+    name: "an unknown connection outcome",
+    contents: JSON.stringify({ formatVersion: 2, ...STATUS_RECORD, connectionOutcome: "future-outcome" }),
+  },
+  {
+    name: "no read time",
     contents: JSON.stringify({
-      formatVersion: 1,
-      listeningMode: { ...READ_LISTENING_MODE, latestReadOutcome: "future-outcome" },
-      conversationAwareness: null,
+      formatVersion: 2,
+      ...STATUS_RECORD,
+      latestReadFinishedAtEpochMilliseconds: undefined,
     }),
   },
-])("reads a store with $name as not read yet", ({ contents }) => {
+  {
+    name: "a missing feature",
+    contents: JSON.stringify({ formatVersion: 2, ...STATUS_RECORD, conversationAwareness: undefined }),
+  },
+  {
+    name: "an unknown listening mode",
+    contents: JSON.stringify({
+      formatVersion: 2,
+      ...STATUS_RECORD,
+      listeningMode: {
+        lastConfirmed: { state: "future-mode", confirmedAtEpochMilliseconds: 1 },
+        latestReadOutcome: "confirmed",
+      },
+    }),
+  },
+  {
+    name: "an unknown feature read outcome",
+    contents: JSON.stringify({
+      formatVersion: 2,
+      ...STATUS_RECORD,
+      listeningMode: { ...STATUS_RECORD.listeningMode, latestReadOutcome: "future-outcome" },
+    }),
+  },
+])("reads a file with $name as not read yet", ({ contents }) => {
   using support = createSupportDirectory();
   writeFileSync(join(support.path, "confirmed-state.json"), contents);
 
-  const store = readConfirmedStateStore();
+  const statusRecord = readStatusRecord();
 
-  expect(store).toEqual(NOTHING_READ);
+  expect(statusRecord).toBeNull();
 });

@@ -3,7 +3,7 @@
 ## Device
 
 **Device**:
-The one pair of AirPods or Beats connected to the Mac that the extension controls.
+The one pair of AirPods or Beats connected to the Mac that the extension controls. When several are connected, it is the one that is the audio output.
 _Avoid_: pods, headphones, earbuds, "AirPods" when Beats are included too
 
 **Compatible device**:
@@ -15,7 +15,7 @@ The state where no compatible device is connected to the Mac.
 _Avoid_: no device, disconnected
 
 **Multiple devices connected**:
-The state where more than one compatible device is connected, so the extension does not know which one to control.
+The state where more than one compatible device is connected and none is confirmed as the audio output, so the extension does not know which one to control.
 _Avoid_: ambiguous device
 
 **Supported**:
@@ -71,6 +71,10 @@ _Avoid_: current state, requested state
 The most recent confirmed state of a feature, even if a later read failed.
 _Avoid_: stale state, cached state, old state, saved state
 
+**Status record**:
+What the extension saves after it reads the device: its name, when the latest read finished, whether that read found Not connected or Multiple devices connected, and the last confirmed state and latest read outcome of each feature.
+_Avoid_: store, cache
+
 **Set**:
 To change a feature to a specific value.
 _Avoid_: apply, switch, enable, disable
@@ -113,8 +117,8 @@ _Avoid_: combined subtitle
 The subtitle used when a command has no confirmed state to display.
 
 **Status refresh**:
-Reading the device's features for the command subtitles and the Pods Status widget.
-_Avoid_: refresh (alone), status read, status update, sync
+A status read that updates the command subtitles and the Pods Status widget.
+_Avoid_: refresh (alone), status update, sync
 
 ## Widget
 
@@ -135,6 +139,9 @@ _Avoid_: refresh (alone), widget run, widget update
 **CLI**:
 The pods-control CLI, the command-line tool the extension runs to talk to the device.
 _Avoid_: Pods Control CLI, helper, binary
+
+**Status read**:
+One `status` call to the CLI, which returns the device's name and all its features.
 
 **CLI Path**:
 The extension preference that points to the CLI and replaces automatic detection.

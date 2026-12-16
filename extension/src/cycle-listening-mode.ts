@@ -38,7 +38,7 @@ export default async function main({ launchContext, launchType }: CycleListening
         await resetCommandSubtitle({ channel: "listening-mode" });
         throw new Error("Cycle Listening Mode received invalid launch context.");
       }
-      await runSetListeningModeCommand(mode, { updateCycleSubtitle: true });
+      await runSetListeningModeCommand(mode, { shouldUpdateCycleSubtitle: true });
     },
     { onUnavailable: () => resetCommandSubtitle({ channel: "listening-mode" }) },
   );

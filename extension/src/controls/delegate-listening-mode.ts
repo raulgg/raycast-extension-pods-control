@@ -20,7 +20,7 @@ export async function setListeningMode(mode: ListeningModes): Promise<void> {
     } catch (error) {
       console.warn("Could not delegate to Cycle Listening Mode; using the CLI fallback", error);
       // Leave publication to the status refresh to avoid changing the set command's subtitle.
-      await runSetListeningModeCommand(mode, { updateCycleSubtitle: false });
+      await runSetListeningModeCommand(mode, { shouldUpdateCycleSubtitle: false });
     }
   });
 }

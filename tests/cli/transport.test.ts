@@ -4,8 +4,8 @@ import { getPreferenceValues } from "@raycast/api";
 import { expect, vi, type Mock, test } from "vitest";
 import { fakeTimers } from "../fixtures/fake-timers";
 import type * as Fs from "fs";
-import { CliError } from "@/cli/errors";
-import { runCli } from "@/cli/transport";
+import { CliError, CliStatusError } from "@/cli/errors";
+import { runCliResource, runCliStatus } from "@/cli/transport";
 
 vi.mock("child_process", () => ({
   execFile: vi.fn(),
@@ -58,7 +58,7 @@ function installCliAt(...paths: string[]) {
 test("throws a not-installed CliError when the CLI is missing", async () => {
   installCliAt();
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
@@ -71,7 +71,7 @@ test("runs the CLI with --json appended and returns the parsed payload", async (
   installCliAt("/opt/homebrew/bin/pods-control");
   mockExecFileResult(null, '{"device":"My AirPods Pro","listeningMode":"transparency","result":"ok"}');
 
-  const payload = await runCli(["listening-mode", "get"]);
+  const payload = await runCliResource(["listening-mode", "get"]);
 
   expect(mockExecFile).toHaveBeenCalledWith(
     "/opt/homebrew/bin/pods-control",
@@ -88,7 +88,7 @@ test("maps the payload error identifier when the CLI exits non-zero", async () =
   error.code = 4;
   mockExecFileResult(error, '{"device":"Sony","error":"unsupported","listeningMode":null,"result":"error"}');
 
-  const result = runCli(["listening-mode", "set", "adaptive"]);
+  const result = runCliResource(["listening-mode", "set", "adaptive"]);
 
   await expect(result).rejects.toBeInstanceOf(CliError);
   await expect(result).rejects.toMatchObject({
@@ -105,7 +105,7 @@ test.each([["read-error"], ["unavailable"], ["ambiguous-device"]] as const)(
     error.code = 70;
     mockExecFileResult(error, JSON.stringify({ device: null, error: code, result: "error" }));
 
-    const result = runCli(["listening-mode", "get"]);
+    const result = runCliResource(["listening-mode", "get"]);
 
     await expect(result).rejects.toMatchObject({
       name: "CliError",
@@ -122,7 +122,7 @@ test.each([1, 5, 6, 8, 70] as const)(
     error.code = exitCode;
     mockExecFileResult(error, "");
 
-    const result = runCli(["listening-mode", "get"]);
+    const result = runCliResource(["listening-mode", "get"]);
 
     await expect(result).rejects.toBeInstanceOf(CliError);
     await expect(result).rejects.toMatchObject({
@@ -138,7 +138,7 @@ test("reports an unrecognized payload error as unknown when the CLI exits with s
   error.code = 1;
   mockExecFileResult(error, JSON.stringify({ device: null, error: "firmware-busy", result: "error" }));
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "unknown",
@@ -152,7 +152,7 @@ test("names an unrecognized payload error after a zero exit code", async () => {
   installCliAt("/opt/homebrew/bin/pods-control");
   mockExecFileResult(null, JSON.stringify({ device: null, error: "firmware-busy", result: "error" }));
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({ code: "unknown" });
   await expect(result).rejects.toThrow("firmware-busy");
@@ -167,7 +167,7 @@ test("maps a no-op result payload without an error token", async () => {
     JSON.stringify({ device: "My AirPods Pro", listeningMode: "transparency", result: "no-op" }),
   );
 
-  const result = runCli(["listening-mode", "set", "noise-cancellation"]);
+  const result = runCliResource(["listening-mode", "set", "noise-cancellation"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
@@ -183,7 +183,7 @@ test("maps a no-op result payload after a zero exit code", async () => {
     JSON.stringify({ device: "My AirPods Pro", listeningMode: "transparency", result: "no-op" }),
   );
 
-  const result = runCli(["listening-mode", "set", "noise-cancellation"]);
+  const result = runCliResource(["listening-mode", "set", "noise-cancellation"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
@@ -198,7 +198,7 @@ test("rejects non-empty malformed JSON whatever the exit status", async () => {
   error.code = 1;
   mockExecFileResult(error, "not json");
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
@@ -213,7 +213,7 @@ test("distinguishes an externally killed process from a timeout", async () => {
   error.signal = "SIGKILL";
   mockExecFileResult(error, "", "killed by test");
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "unknown",
@@ -228,7 +228,7 @@ test("distinguishes max-buffer failures from timeouts and killed processes", asy
   error.code = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
   mockExecFileResult(error, "", "CLI output was truncated");
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "unknown",
@@ -247,7 +247,7 @@ test("reports a timeout separately from a killed process", async () => {
     return child as never;
   });
 
-  const pending = runCli(["listening-mode", "get"]);
+  const pending = runCliResource(["listening-mode", "get"]);
   await vi.advanceTimersByTimeAsync(15000);
   callback?.(Object.assign(new Error("timed out"), { killed: true, signal: "SIGTERM" }), "", "slow CLI");
 
@@ -276,7 +276,7 @@ test("force-kills a timed-out CLI that ignores SIGTERM and reports a timeout", a
     return child as never;
   });
 
-  const pending = runCli(["listening-mode", "get"]);
+  const pending = runCliResource(["listening-mode", "get"]);
   const outcome = expect(pending).rejects.toMatchObject({
     code: "unknown",
     diagnostics: { kind: "timeout", signal: "SIGKILL", stderr: "stuck CLI" },
@@ -297,7 +297,7 @@ test("preserves a valid interrupted payload and its signal", async () => {
   error.code = 130;
   mockExecFileResult(error, JSON.stringify({ result: "interrupted", signal: 2 }), "interrupted by CLI");
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "unknown",
@@ -310,7 +310,7 @@ test("rejects a malformed successful envelope instead of classifying it as unsup
   installCliAt("/opt/homebrew/bin/pods-control");
   mockExecFileResult(null, JSON.stringify({ result: "ok", device: "AirPods" }));
 
-  const result = runCli(["conversation-awareness", "get"]);
+  const result = runCliResource(["conversation-awareness", "get"]);
 
   await expect(result).rejects.toMatchObject({
     code: "invalid-response",
@@ -324,7 +324,7 @@ test("rejects malformed known field shapes", async () => {
     JSON.stringify({ result: "ok", device: "AirPods", listeningMode: { mode: "transparency" } }),
   );
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({ code: "invalid-response" });
 });
@@ -333,10 +333,117 @@ test("throws when the payload reports an error despite a zero exit code", async 
   installCliAt("/opt/homebrew/bin/pods-control");
   mockExecFileResult(null, '{"device":null,"error":"no-device","listeningMode":null,"result":"error"}');
 
-  const result = runCli(["listening-mode", "get"]);
+  const result = runCliResource(["listening-mode", "get"]);
 
   await expect(result).rejects.toMatchObject({
     name: "CliError",
     code: "no-device",
   });
+});
+
+test("returns the devices a status call lists", async () => {
+  installCliAt("/opt/homebrew/bin/pods-control");
+  const response = {
+    devices: [
+      {
+        conversationAwareness: null,
+        device: "My AirPods Pro",
+        errors: { conversationAwareness: "read-error" },
+        isSelectedAudioInput: false,
+        isSelectedAudioOutput: true,
+        leftEarPlacement: "in-ear",
+        listeningMode: "transparency",
+      },
+      { device: "Studio Beats", isSelectedAudioInput: null, isSelectedAudioOutput: null, listeningMode: "adaptive" },
+    ],
+    result: "ok",
+  };
+  mockExecFileResult(null, JSON.stringify(response));
+
+  const payload = await runCliStatus();
+
+  expect(payload).toEqual(response);
+});
+
+test.each(["no-device", "unavailable", "read-error"] as const)(
+  "maps a status call's %s error to its CliError code",
+  async (code) => {
+    installCliAt("/opt/homebrew/bin/pods-control");
+    const error = new Error("Command failed") as Error & { code?: number };
+    error.code = 1;
+    mockExecFileResult(error, JSON.stringify({ devices: [], error: code, result: "error" }));
+
+    const result = runCliStatus();
+
+    await expect(result).rejects.toBeInstanceOf(CliError);
+    await expect(result).rejects.toMatchObject({
+      name: "CliStatusError",
+      code,
+      statusPayload: { result: "error", error: code, devices: [] },
+    });
+  },
+);
+
+test("keeps the devices listed on a status read-error", async () => {
+  installCliAt("/opt/homebrew/bin/pods-control");
+  const error = new Error("Command failed") as Error & { code?: number };
+  error.code = 1;
+  const devices = [
+    {
+      device: "AirPods Pro",
+      isSelectedAudioOutput: true,
+      listeningMode: null,
+      conversationAwareness: null,
+      errors: { listeningMode: "read-error", conversationAwareness: "read-error" },
+    },
+  ];
+  mockExecFileResult(error, JSON.stringify({ result: "error", error: "read-error", devices }));
+
+  const result = runCliStatus();
+
+  await expect(result).rejects.toBeInstanceOf(CliStatusError);
+  await expect(result).rejects.toMatchObject({
+    code: "read-error",
+    payload: null,
+    statusPayload: { devices },
+  });
+});
+
+test("rejects an interrupted status response as a CLI error", async () => {
+  installCliAt("/opt/homebrew/bin/pods-control");
+  const error = new Error("Command interrupted") as Error & { code?: number };
+  error.code = 130;
+  mockExecFileResult(error, JSON.stringify({ result: "interrupted", signal: 2 }), "interrupted by CLI");
+
+  const result = runCliStatus();
+
+  await expect(result).rejects.toBeInstanceOf(CliError);
+  await expect(result).rejects.not.toBeInstanceOf(CliStatusError);
+  await expect(result).rejects.toMatchObject({
+    code: "unknown",
+    payload: { result: "interrupted", signal: 2 },
+  });
+});
+
+test.each([
+  { name: "no devices field", response: { result: "ok", device: "AirPods", listeningMode: "off" } },
+  { name: "a successful result without devices", response: { result: "ok", devices: [] } },
+  { name: "an unnamed device", response: { result: "ok", devices: [{ device: "", isSelectedAudioOutput: true }] } },
+  { name: "no audio output selection", response: { result: "ok", devices: [{ device: "AirPods" }] } },
+  {
+    name: "a feature that is not text",
+    response: { result: "ok", devices: [{ device: "AirPods", isSelectedAudioOutput: true, listeningMode: 1 }] },
+  },
+  {
+    name: "errors that are not an object",
+    response: { result: "ok", devices: [{ device: "AirPods", isSelectedAudioOutput: true, errors: "read-error" }] },
+  },
+  { name: "an error without its token", response: { result: "error", devices: [] } },
+])("rejects a status response with $name", async ({ response }) => {
+  installCliAt("/opt/homebrew/bin/pods-control");
+  mockExecFileResult(null, JSON.stringify(response));
+
+  const result = runCliStatus();
+
+  await expect(result).rejects.toMatchObject({ code: "invalid-response" });
 });

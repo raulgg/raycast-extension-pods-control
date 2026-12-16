@@ -25,7 +25,7 @@ test("uses the interactive CLI guard and shows feedback for a user-initiated sta
   expect(runWithCliGuard).toHaveBeenCalledWith(expect.any(Function), {
     onUnavailable: resetStatusSubtitles,
   });
-  expect(runStatusRefresh).toHaveBeenCalledWith({ showFeedback: true });
+  expect(runStatusRefresh).toHaveBeenCalledWith({ shouldShowFeedback: true });
 });
 
 test("runs silently in the background without opening setup", async () => {
@@ -33,7 +33,7 @@ test("runs silently in the background without opening setup", async () => {
 
   await main(launch);
 
-  expect(runStatusRefresh).toHaveBeenCalledWith({ showFeedback: false });
+  expect(runStatusRefresh).toHaveBeenCalledWith({ shouldShowFeedback: false });
   expect(runWithCliGuard).not.toHaveBeenCalled();
   expect(resetStatusSubtitles).not.toHaveBeenCalled();
 });

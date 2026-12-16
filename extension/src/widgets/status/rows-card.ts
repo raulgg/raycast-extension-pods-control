@@ -15,13 +15,13 @@ function orderCardActions(featureRows: FeatureRow[], refreshPodsStatusOrSettings
 }
 
 export function createRowsCard(
-  chosenDeviceName: string | null,
+  deviceName: string | null,
   featureRows: FeatureRow[],
   refreshPodsStatusOrSettingsAction: CardAction,
 ): RowsCard {
   return {
     kind: "rows",
-    deviceRow: createDeviceRow(chosenDeviceName, refreshPodsStatusOrSettingsAction),
+    deviceRow: createDeviceRow(deviceName, refreshPodsStatusOrSettingsAction),
     featureRows,
     actions: orderCardActions(featureRows, refreshPodsStatusOrSettingsAction),
   };

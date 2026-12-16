@@ -1,23 +1,23 @@
 import { expect, vi, test } from "vitest";
 import type * as CliModule from "@/cli/transport";
+import type { CliStatusDevice } from "@/cli/types";
 import {
-  confirmedConversationAwareness,
-  confirmedListeningMode,
   cycleListeningMode,
   getConversationAwareness,
-  getListeningMode,
+  getDeviceStatus,
   setConversationAwareness,
   setListeningMode,
 } from "@/cli/client";
-import { CliError } from "@/cli/errors";
-import { runCli } from "@/cli/transport";
+import { CliError, CliStatusError } from "@/cli/errors";
+import { runCliResource, runCliStatus } from "@/cli/transport";
 
 vi.mock("@/cli/transport", async (importOriginal) => {
   const actual = await importOriginal<typeof CliModule>();
-  return { ...actual, runCli: vi.fn() };
+  return { ...actual, runCliResource: vi.fn(), runCliStatus: vi.fn() };
 });
 
-const mockRunCli = vi.mocked(runCli);
+const mockRunCli = vi.mocked(runCliResource);
+const mockRunCliStatus = vi.mocked(runCliStatus);
 
 test.each([
   ["off", "off"],
@@ -71,32 +71,202 @@ test("uses a bare CLI cycle when no selected set is supplied", async () => {
   expect(mockRunCli).toHaveBeenCalledWith(["listening-mode", "cycle"]);
 });
 
-test("gets and maps the current listening mode", async () => {
-  mockRunCli.mockResolvedValue({ result: "ok", device: "AirPods", listeningMode: "noise-cancellation" });
+test("reads the listed device's name and both features with one status call", async () => {
+  mockRunCliStatus.mockResolvedValue({
+    result: "ok",
+    devices: [
+      {
+        device: "AirPods Pro",
+        isSelectedAudioOutput: true,
+        listeningMode: "noise-cancellation",
+        conversationAwareness: "on",
+      },
+    ],
+  });
 
-  const result = getListeningMode();
+  const result = getDeviceStatus();
 
-  await expect(result).resolves.toEqual({ state: "noise-cancellation", deviceName: "AirPods" });
+  await expect(result).resolves.toEqual({
+    deviceName: "AirPods Pro",
+    isConfirmedAudioOutput: true,
+    listeningMode: { outcome: "confirmed", state: "noise-cancellation" },
+    conversationAwareness: { outcome: "confirmed", state: "on" },
+  });
+  expect(mockRunCliStatus).toHaveBeenCalledOnce();
+  expect(mockRunCli).not.toHaveBeenCalled();
+});
+
+test.each([
+  { name: "isn't the audio output", isSelectedAudioOutput: false },
+  { name: "isn't confirmed as the audio output", isSelectedAudioOutput: null },
+])("uses the only listed device when it $name", async ({ isSelectedAudioOutput }) => {
+  mockRunCliStatus.mockResolvedValue({
+    result: "ok",
+    devices: [
+      { device: "AirPods Pro", isSelectedAudioOutput, listeningMode: "transparency", conversationAwareness: null },
+    ],
+  });
+
+  const result = getDeviceStatus();
+
+  await expect(result).resolves.toEqual({
+    deviceName: "AirPods Pro",
+    isConfirmedAudioOutput: false,
+    listeningMode: { outcome: "confirmed", state: "transparency" },
+    conversationAwareness: { outcome: "unavailable" },
+  });
+});
+
+test("uses the audio output when several devices are listed", async () => {
+  mockRunCliStatus.mockResolvedValue({
+    result: "ok",
+    devices: [
+      { device: "Studio Beats", isSelectedAudioOutput: null, listeningMode: "adaptive" },
+      { device: "AirPods Pro", isSelectedAudioOutput: true, listeningMode: "off", conversationAwareness: "off" },
+    ],
+  });
+
+  const result = getDeviceStatus();
+
+  await expect(result).resolves.toMatchObject({ deviceName: "AirPods Pro" });
+});
+
+test("finds Multiple devices connected when none of several is confirmed as the audio output", async () => {
+  mockRunCliStatus.mockResolvedValue({
+    result: "ok",
+    devices: [
+      { device: "Studio Beats", isSelectedAudioOutput: false, listeningMode: "adaptive" },
+      { device: "AirPods Pro", isSelectedAudioOutput: null, listeningMode: "off", conversationAwareness: "off" },
+    ],
+  });
+
+  const result = getDeviceStatus();
+
+  await expect(result).rejects.toMatchObject({ code: "ambiguous-device" });
+});
+
+test.each([
+  { name: "missing from the entry", entry: {}, outcome: "not-supported" },
+  {
+    name: "null with a read error for another field",
+    entry: { conversationAwareness: null, errors: { isSelectedAudioInput: "read-error" } },
+    outcome: "unavailable",
+  },
+  {
+    name: "null with its own read error",
+    entry: { conversationAwareness: null, errors: { conversationAwareness: "read-error" } },
+    outcome: "read-failed",
+  },
+  { name: "an unknown state", entry: { conversationAwareness: "automatic" }, outcome: "read-failed" },
+])("reads Conversation Awareness as $outcome when it is $name", async ({ entry, outcome }) => {
+  mockRunCliStatus.mockResolvedValue({
+    result: "ok",
+    devices: [{ device: "AirPods Pro", isSelectedAudioOutput: true, listeningMode: "transparency", ...entry }],
+  });
+
+  const result = getDeviceStatus();
+
+  await expect(result).resolves.toMatchObject({
+    listeningMode: { outcome: "confirmed", state: "transparency" },
+    conversationAwareness: { outcome },
+  });
+});
+
+test.each([
+  { name: "null with no read error", entry: { listeningMode: null }, outcome: "unavailable" },
+  {
+    name: "null with its own read error",
+    entry: { listeningMode: null, errors: { listeningMode: "read-error" } },
+    outcome: "read-failed",
+  },
+  ...["", "future-mode", "toString", "constructor", "__proto__"].map((listeningMode) => ({
+    name: `the unknown mode "${listeningMode}"`,
+    entry: { listeningMode },
+    outcome: "read-failed",
+  })),
+])("reads the listening mode as $outcome when it is $name", async ({ entry, outcome }) => {
+  mockRunCliStatus.mockResolvedValue({
+    result: "ok",
+    devices: [{ device: "AirPods Pro", isSelectedAudioOutput: true, conversationAwareness: "on", ...entry }],
+  });
+
+  const result = getDeviceStatus();
+
+  await expect(result).resolves.toMatchObject({
+    listeningMode: { outcome },
+    conversationAwareness: { outcome: "confirmed", state: "on" },
+  });
+});
+
+function createUnreadDevice(device: string, isSelectedAudioOutput: boolean | null = null): CliStatusDevice {
+  return {
+    device,
+    isSelectedAudioOutput,
+    listeningMode: null,
+    conversationAwareness: null,
+    errors: { listeningMode: "read-error", conversationAwareness: "read-error" },
+  };
+}
+
+test.each([
+  {
+    name: "the only listed device",
+    devices: [createUnreadDevice("Beats Fit Pro")],
+    isConfirmedAudioOutput: false,
+  },
+  {
+    name: "the audio output among several",
+    devices: [createUnreadDevice("AirPods Pro"), createUnreadDevice("Beats Fit Pro", true)],
+    isConfirmedAudioOutput: true,
+  },
+])("names $name when the status read fails for every device", async ({ devices, isConfirmedAudioOutput }) => {
+  mockRunCliStatus.mockRejectedValue(
+    new CliStatusError("read-error", { result: "error", error: "read-error", devices }),
+  );
+
+  const result = getDeviceStatus();
+
+  await expect(result).resolves.toEqual({
+    deviceName: "Beats Fit Pro",
+    isConfirmedAudioOutput,
+    listeningMode: { outcome: "read-failed" },
+    conversationAwareness: { outcome: "read-failed" },
+  });
+});
+
+test.each([
+  { name: "lists no device", devices: [] },
+  {
+    name: "lists several devices with none confirmed as the audio output",
+    devices: [createUnreadDevice("AirPods Pro"), createUnreadDevice("Beats Fit Pro")],
+  },
+])("rejects with the original read error when it $name", async ({ devices }) => {
+  const readError = new CliStatusError("read-error", { result: "error", error: "read-error", devices });
+  mockRunCliStatus.mockRejectedValue(readError);
+
+  const result = getDeviceStatus();
+
+  await expect(result).rejects.toBe(readError);
+});
+
+test("reads no device name when the CLI confirms a change without one", async () => {
+  mockRunCli.mockResolvedValue({ result: "ok", device: null, listeningMode: "transparency" });
+
+  const result = setListeningMode("transparency");
+
+  await expect(result).resolves.toEqual({ state: "transparency", deviceName: null });
 });
 
 test.each([null, "", "future-mode", "toString", "constructor", "__proto__"])(
-  "rejects invalid listening mode %s",
+  "rejects a change that returns the invalid listening mode %s",
   async (listeningMode) => {
     mockRunCli.mockResolvedValue({ result: "ok", device: "AirPods", listeningMode });
 
-    const result = getListeningMode();
+    const result = cycleListeningMode();
 
     await expect(result).rejects.toMatchObject({ code: "invalid-response" });
   },
 );
-
-test("reads no device name when the CLI reports none", async () => {
-  mockRunCli.mockResolvedValue({ result: "ok", device: null, listeningMode: "transparency" });
-
-  const result = getListeningMode();
-
-  await expect(result).resolves.toEqual({ state: "transparency", deviceName: null });
-});
 
 test("gets Conversation Awareness", async () => {
   mockRunCli.mockResolvedValue({ result: "ok", device: "AirPods", conversationAwareness: "on" });
@@ -156,26 +326,4 @@ test("rejects an unknown state returned after setting Conversation Awareness", a
   const result = setConversationAwareness("on");
 
   await expect(result).rejects.toMatchObject({ code: "invalid-response" });
-});
-
-test.each([
-  { name: "confirmed transparency", listeningMode: "transparency", expected: "transparency" },
-  { name: "unrecognized mode", listeningMode: "future-mode", expected: null },
-])("extracts a listening-mode result for $name", ({ listeningMode, expected }) => {
-  const payload = { result: "error" as const, device: "AirPods", listeningMode };
-
-  const state = confirmedListeningMode(payload);
-
-  expect(state).toBe(expected);
-});
-
-test.each([
-  { name: "confirmed off", conversationAwareness: "off", expected: "off" },
-  { name: "unrecognized state", conversationAwareness: "automatic", expected: null },
-])("extracts a Conversation Awareness result for $name", ({ conversationAwareness, expected }) => {
-  const payload = { result: "error" as const, device: "AirPods", conversationAwareness };
-
-  const state = confirmedConversationAwareness(payload);
-
-  expect(state).toBe(expected);
 });

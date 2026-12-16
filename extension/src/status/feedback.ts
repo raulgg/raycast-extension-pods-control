@@ -1,32 +1,31 @@
 import { Toast } from "@raycast/api";
 import { ERROR_MESSAGES } from "../cli/errors";
+import { selectConfirmedStates, type SettledDeviceStatus } from "../features/device-status";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { createCopyErrorAction, getErrorMessage } from "../feedback/error-actions";
 import {
-  collectDisplayedReadFailures,
+  collectFeatureReadFailures,
   hasConfirmedFeature,
-  hasTotalReadFailure,
   isNormalStatusRead,
+  isNotConnected,
   type StatusRefreshResult,
 } from "./result";
 
-function formatConfirmedStatusMessage(result: StatusRefreshResult): string {
+function formatConfirmedStatusMessage(settledDeviceStatus: SettledDeviceStatus): string {
+  const { listeningMode, conversationAwareness } = selectConfirmedStates(settledDeviceStatus);
   const parts: string[] = [];
-  if (result.listeningMode.status === "fulfilled") {
-    parts.push(`Listening Mode: ${listeningModeSubtitle(result.listeningMode.value)}`);
-  }
-  if (result.conversationAwareness.status === "fulfilled") {
-    parts.push(`Conversation Awareness: ${conversationAwarenessSubtitle(result.conversationAwareness.value)}`);
+  if (listeningMode) parts.push(`Listening Mode: ${listeningModeSubtitle(listeningMode)}`);
+  if (conversationAwareness) {
+    parts.push(`Conversation Awareness: ${conversationAwarenessSubtitle(conversationAwareness)}`);
   }
   return parts.join(" · ");
 }
 
-function formatReadFailureMessage(result: StatusRefreshResult): string {
-  const failures = collectDisplayedReadFailures(result).map(({ label, reason }) => ({
-    label,
-    message: getErrorMessage(reason),
-  }));
+function formatReadFailureMessage(settledDeviceStatus: SettledDeviceStatus): string {
+  if (isNotConnected(settledDeviceStatus)) return "";
+  if (settledDeviceStatus.status === "rejected") return getErrorMessage(settledDeviceStatus.reason);
 
+  const failures = collectFeatureReadFailures(settledDeviceStatus.value);
   if (failures.length === 2 && failures[0].message === failures[1].message) {
     return failures[0].message;
   }
@@ -55,12 +54,12 @@ function applyNormalStatusToast(toast: Toast, result: StatusRefreshResult): void
   toast.primaryAction = undefined;
   toast.secondaryAction = undefined;
 
-  if (hasConfirmedFeature(result)) {
+  if (hasConfirmedFeature(result.settledDeviceStatus)) {
     toast.title = "Status read";
-    toast.message = formatConfirmedStatusMessage(result);
+    toast.message = formatConfirmedStatusMessage(result.settledDeviceStatus);
     return;
   }
-  if (hasTotalReadFailure(result, "no-device")) {
+  if (isNotConnected(result.settledDeviceStatus)) {
     toast.title = "Not connected";
     toast.message = ERROR_MESSAGES["no-device"];
   }
@@ -68,15 +67,15 @@ function applyNormalStatusToast(toast: Toast, result: StatusRefreshResult): void
 
 function chooseFailureToastTitle(result: StatusRefreshResult, readFailure: string, dispatchFailure: string): string {
   if (dispatchFailure && !readFailure) return "Could not refresh subtitles";
-  if (hasConfirmedFeature(result)) return "Status partially read";
+  if (hasConfirmedFeature(result.settledDeviceStatus)) return "Status partially read";
   return "Failed to read status";
 }
 
 function applyFailureToast(toast: Toast, result: StatusRefreshResult): void {
-  const readFailure = formatReadFailureMessage(result);
+  const readFailure = formatReadFailureMessage(result.settledDeviceStatus);
   const dispatchFailure = formatSubtitleDispatchFailureMessage(result);
-  const notConnected = hasTotalReadFailure(result, "no-device") ? ERROR_MESSAGES["no-device"] : "";
-  const message = [formatConfirmedStatusMessage(result), readFailure, notConnected, dispatchFailure]
+  const notConnected = isNotConnected(result.settledDeviceStatus) ? ERROR_MESSAGES["no-device"] : "";
+  const message = [formatConfirmedStatusMessage(result.settledDeviceStatus), readFailure, notConnected, dispatchFailure]
     .filter(Boolean)
     .join(" · ");
 
@@ -95,7 +94,7 @@ function hasSuccessfulSubtitleLaunches(result: StatusRefreshResult): boolean {
 }
 
 export async function finishToast(toast: Toast, result: StatusRefreshResult): Promise<void> {
-  if (isNormalStatusRead(result) && hasSuccessfulSubtitleLaunches(result)) {
+  if (isNormalStatusRead(result.settledDeviceStatus) && hasSuccessfulSubtitleLaunches(result)) {
     applyNormalStatusToast(toast, result);
   } else {
     applyFailureToast(toast, result);

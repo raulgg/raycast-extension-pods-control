@@ -1,143 +1,179 @@
 import { mkdirSync } from "fs";
 import { environment } from "@raycast/api";
 import { CliError } from "../cli/errors";
-import { deviceNameFromPayload } from "../cli/protocol";
 import { writeFileAtomically } from "../files/write-file-atomically";
 import {
   CONFIRMED_STATE_FORMAT_VERSION,
   confirmedStateFilePath,
-  type ConfirmedStateStore,
+  type ConnectionOutcome,
   type FeatureRecord,
-  type ReadOutcome,
+  type StatusRecord,
 } from "./format";
-import { readConfirmedStateStore } from "./read";
-import type { ConfirmedStateReport, ConversationAwarenessState, ListeningModes } from "../features/types";
+import { readStatusRecord } from "./read";
+import type { DeviceReadings, FeatureReading } from "../features/device-status";
+import type { ConversationAwarenessState, ListeningModes } from "../features/types";
 
-export type SettledConfirmedStateReport<State> = PromiseSettledResult<ConfirmedStateReport<State>>;
+type SettledDeviceStatus = PromiseSettledResult<DeviceReadings>;
 
-export interface SettledConfirmedStateReports {
-  listeningMode?: SettledConfirmedStateReport<ListeningModes>;
-  conversationAwareness?: SettledConfirmedStateReport<ConversationAwarenessState>;
-}
+/** The device a change was made on, and the one feature it confirmed. */
+export type ConfirmedChange =
+  | { deviceName: string | null; feature: "listeningMode"; state: ListeningModes }
+  | { deviceName: string | null; feature: "conversationAwareness"; state: ConversationAwarenessState };
 
-function classifyReadError(error: unknown): ReadOutcome {
-  if (!(error instanceof CliError)) return "read-failed";
-  switch (error.code) {
+const READ_FAILED: FeatureReading<never> = { outcome: "read-failed" };
+
+function classifyConnectionOutcome(settledDeviceStatus: SettledDeviceStatus): ConnectionOutcome | null {
+  if (settledDeviceStatus.status === "fulfilled" || !(settledDeviceStatus.reason instanceof CliError)) return null;
+  switch (settledDeviceStatus.reason.code) {
     case "no-device":
       return "not-connected";
     case "ambiguous-device":
       return "multiple-devices-connected";
-    case "unavailable":
-      return "unavailable";
-    case "unsupported":
-      return "not-supported";
     default:
-      return "read-failed";
+      return null;
   }
 }
 
-function deviceNameFromReadError(error: unknown): string | null {
-  return error instanceof CliError ? deviceNameFromPayload(error.payload) : null;
-}
-
-function extractDeviceNameFromSettledReport<State>(settledReport: SettledConfirmedStateReport<State>): string | null {
-  return settledReport.status === "fulfilled"
-    ? settledReport.value.deviceName
-    : deviceNameFromReadError(settledReport.reason);
-}
-
-function extractReportedDeviceNames({ listeningMode, conversationAwareness }: SettledConfirmedStateReports): string[] {
-  return [
-    listeningMode ? extractDeviceNameFromSettledReport(listeningMode) : null,
-    conversationAwareness ? extractDeviceNameFromSettledReport(conversationAwareness) : null,
-  ].filter((deviceName) => deviceName !== null);
-}
-
-function isRecordOfAnotherDevice(record: FeatureRecord<unknown>, reportedDeviceNames: string[]): boolean {
-  return (
-    record.deviceName !== null &&
-    reportedDeviceNames.some((reportedDeviceName) => reportedDeviceName !== record.deviceName)
-  );
-}
-
-function discardRecordOfAnotherDevice<State>(
-  record: FeatureRecord<State> | null,
-  reportedDeviceNames: string[],
-): FeatureRecord<State> | null {
-  return record !== null && isRecordOfAnotherDevice(record, reportedDeviceNames) ? null : record;
-}
-
-function discardRecordsOfAnotherDevice(store: ConfirmedStateStore, reportedDeviceNames: string[]): ConfirmedStateStore {
+function createReadingsFromReadError(error: unknown): DeviceReadings {
+  const outcome = error instanceof CliError && error.code === "unavailable" ? "unavailable" : "read-failed";
   return {
-    listeningMode: discardRecordOfAnotherDevice(store.listeningMode, reportedDeviceNames),
-    conversationAwareness: discardRecordOfAnotherDevice(store.conversationAwareness, reportedDeviceNames),
+    deviceName: null,
+    listeningMode: { outcome },
+    conversationAwareness: { outcome },
   };
 }
 
 function createNextFeatureRecord<State>(
-  previousRecord: FeatureRecord<State> | null,
-  settledReport: SettledConfirmedStateReport<State>,
+  previousRecord: FeatureRecord<State> | undefined,
+  reading: FeatureReading<State>,
   readFinishedAtEpochMilliseconds: number,
 ): FeatureRecord<State> {
-  if (settledReport.status === "fulfilled") {
+  if (reading.outcome === "confirmed") {
     return {
-      lastConfirmed: {
-        state: settledReport.value.state,
-        confirmedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
-      },
-      latestReadOutcome: null,
-      deviceName: settledReport.value.deviceName ?? previousRecord?.deviceName ?? null,
-      latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
+      lastConfirmed: { state: reading.state, confirmedAtEpochMilliseconds: readFinishedAtEpochMilliseconds },
+      latestReadOutcome: "confirmed",
     };
   }
+  // A failed read doesn't change what the device supports.
+  const isStillNotSupported =
+    reading.outcome === "read-failed" && previousRecord?.latestReadOutcome === "not-supported";
   return {
     lastConfirmed: previousRecord?.lastConfirmed ?? null,
-    latestReadOutcome: classifyReadError(settledReport.reason),
-    deviceName: deviceNameFromReadError(settledReport.reason) ?? previousRecord?.deviceName ?? null,
-    latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
+    latestReadOutcome: isStillNotSupported ? "not-supported" : reading.outcome,
   };
 }
 
-// The CLI also reports no-device for Conversation Awareness when the connected device isn't the audio output.
-function createNextConversationAwarenessRecord(
-  previousRecord: FeatureRecord<ConversationAwarenessState> | null,
-  conversationAwareness: SettledConfirmedStateReport<ConversationAwarenessState>,
-  listeningMode: SettledConfirmedStateReport<ListeningModes> | undefined,
-  readFinishedAtEpochMilliseconds: number,
-): FeatureRecord<ConversationAwarenessState> {
-  const nextRecord = createNextFeatureRecord(previousRecord, conversationAwareness, readFinishedAtEpochMilliseconds);
-  const isNotConnectedContradictedByListeningMode =
-    nextRecord.latestReadOutcome === "not-connected" && listeningMode?.status === "fulfilled";
-  return isNotConnectedContradictedByListeningMode ? { ...nextRecord, latestReadOutcome: "unavailable" } : nextRecord;
+function overlayConfirmedChange(
+  deviceReadings: DeviceReadings | null,
+  confirmedChange: ConfirmedChange,
+): DeviceReadings {
+  const deviceName = confirmedChange.deviceName ?? deviceReadings?.deviceName ?? null;
+  if (confirmedChange.feature === "listeningMode") {
+    return {
+      deviceName,
+      listeningMode: { outcome: "confirmed", state: confirmedChange.state },
+      conversationAwareness: deviceReadings?.conversationAwareness ?? READ_FAILED,
+    };
+  }
+  return {
+    deviceName,
+    listeningMode: deviceReadings?.listeningMode ?? READ_FAILED,
+    conversationAwareness: { outcome: "confirmed", state: confirmedChange.state },
+  };
 }
 
-function writeConfirmedStateStore(store: ConfirmedStateStore): void {
+function resolveNextReadings(
+  settledDeviceStatus: SettledDeviceStatus,
+  confirmedChange?: ConfirmedChange,
+): { deviceReadings: DeviceReadings; connectionOutcome: ConnectionOutcome | null } {
+  if (!confirmedChange) {
+    return {
+      deviceReadings:
+        settledDeviceStatus.status === "fulfilled"
+          ? settledDeviceStatus.value
+          : createReadingsFromReadError(settledDeviceStatus.reason),
+      connectionOutcome: classifyConnectionOutcome(settledDeviceStatus),
+    };
+  }
+
+  const deviceReadings = settledDeviceStatus.status === "fulfilled" ? settledDeviceStatus.value : null;
+  // Two different names may or may not be the same device, so keep a read that produced a feature.
+  const isDifferentDevice =
+    deviceReadings !== null &&
+    confirmedChange.deviceName !== null &&
+    deviceReadings.deviceName !== null &&
+    confirmedChange.deviceName !== deviceReadings.deviceName;
+  const hasNonFailedFeatureOutcome =
+    deviceReadings !== null &&
+    (deviceReadings.listeningMode.outcome !== "read-failed" ||
+      deviceReadings.conversationAwareness.outcome !== "read-failed");
+  if (deviceReadings && isDifferentDevice && hasNonFailedFeatureOutcome) {
+    return { deviceReadings, connectionOutcome: null };
+  }
+
+  // macOS can still report the old state right after a change, so the change wins.
+  // A rejected follow-up is not a connection outcome and does not clear the other feature.
+  return {
+    deviceReadings: overlayConfirmedChange(isDifferentDevice ? null : deviceReadings, confirmedChange),
+    connectionOutcome: null,
+  };
+}
+
+function createNextStatusRecord(
+  previousRecord: StatusRecord | null,
+  settledDeviceStatus: SettledDeviceStatus,
+  confirmedChange?: ConfirmedChange,
+): StatusRecord {
+  const readFinishedAtEpochMilliseconds = Date.now();
+  const { deviceReadings, connectionOutcome } = resolveNextReadings(settledDeviceStatus, confirmedChange);
+  const { listeningMode, conversationAwareness } = deviceReadings;
+  // Without a name, nothing shows that the device is another one.
+  const deviceName = deviceReadings.deviceName ?? previousRecord?.deviceName ?? null;
+  const sameDeviceRecord = previousRecord?.deviceName === deviceName ? previousRecord : null;
+  return {
+    deviceName,
+    connectionOutcome,
+    latestReadFinishedAtEpochMilliseconds: readFinishedAtEpochMilliseconds,
+    listeningMode: createNextFeatureRecord(
+      sameDeviceRecord?.listeningMode,
+      listeningMode,
+      readFinishedAtEpochMilliseconds,
+    ),
+    conversationAwareness: createNextFeatureRecord(
+      sameDeviceRecord?.conversationAwareness,
+      conversationAwareness,
+      readFinishedAtEpochMilliseconds,
+    ),
+  };
+}
+
+function writeStatusRecord(statusRecord: StatusRecord): void {
   mkdirSync(environment.supportPath, { recursive: true });
   writeFileAtomically(
     confirmedStateFilePath(),
-    JSON.stringify({ formatVersion: CONFIRMED_STATE_FORMAT_VERSION, ...store }),
+    JSON.stringify({ formatVersion: CONFIRMED_STATE_FORMAT_VERSION, ...statusRecord }),
   );
 }
 
-// Hold the operation lock across the read and write so concurrent changes cannot erase each other.
-export function recordSettledConfirmedStateReports(settledReports: SettledConfirmedStateReports): void {
+function settlePromise<Status>(deviceStatusRead: Promise<Status>): Promise<PromiseSettledResult<Status>> {
+  return deviceStatusRead.then(
+    (value) => ({ status: "fulfilled" as const, value }),
+    (reason: unknown) => ({ status: "rejected" as const, reason }),
+  );
+}
+
+// Hold the operation lock across the read and the save so concurrent changes cannot erase each other.
+// The caller starts deviceStatusRead inside that lock. A rejected read is returned, not thrown.
+// A failed save is logged and does not discard that settled read.
+export async function saveDeviceStatusRead<Status extends DeviceReadings = DeviceReadings>(
+  deviceStatusRead: Promise<Status>,
+  confirmedChange?: ConfirmedChange,
+): Promise<PromiseSettledResult<Status>> {
+  const settledDeviceStatus = await settlePromise(deviceStatusRead);
   try {
-    const readFinishedAtEpochMilliseconds = Date.now();
-    const store = discardRecordsOfAnotherDevice(readConfirmedStateStore(), extractReportedDeviceNames(settledReports));
-    writeConfirmedStateStore({
-      listeningMode: settledReports.listeningMode
-        ? createNextFeatureRecord(store.listeningMode, settledReports.listeningMode, readFinishedAtEpochMilliseconds)
-        : store.listeningMode,
-      conversationAwareness: settledReports.conversationAwareness
-        ? createNextConversationAwarenessRecord(
-            store.conversationAwareness,
-            settledReports.conversationAwareness,
-            settledReports.listeningMode,
-            readFinishedAtEpochMilliseconds,
-          )
-        : store.conversationAwareness,
-    });
+    writeStatusRecord(createNextStatusRecord(readStatusRecord(), settledDeviceStatus, confirmedChange));
   } catch (error) {
-    console.error("Failed to record the last confirmed state", error);
+    console.error("Failed to save the status record", error);
   }
+  return settledDeviceStatus;
 }

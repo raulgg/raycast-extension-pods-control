@@ -20,4 +20,19 @@ export interface CliInterruptedPayload {
   supportedListeningModes?: string[];
 }
 
-export type CliPayload = CliResourcePayload | CliInterruptedPayload;
+export interface CliStatusDevice {
+  device: string;
+  isSelectedAudioOutput: boolean | null;
+  /** The CLI leaves out a feature the device doesn't support. */
+  listeningMode?: string | null;
+  conversationAwareness?: string | null;
+  errors?: Partial<Record<string, string>>;
+}
+
+export interface CliStatusPayload {
+  result: "ok" | "error";
+  error?: string;
+  devices: CliStatusDevice[];
+}
+
+export type CliResourceOrInterruptedPayload = CliResourcePayload | CliInterruptedPayload;

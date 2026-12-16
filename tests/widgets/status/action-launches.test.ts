@@ -3,9 +3,10 @@ import { expect, test, vi } from "vitest";
 import manifest from "../../../extension/package.json";
 import { expectConsoleError } from "../../console";
 import { deferred } from "../../fixtures/deferred";
+import { createConfirmedDeviceStatus } from "../../fixtures/device-status";
 import { fakeTimers } from "../../fixtures/fake-timers";
 import { createSupportDirectory } from "../../fixtures/support-directory";
-import { recordSettledConfirmedStateReports } from "@/confirmed-state/write";
+import { saveDeviceStatusRead } from "@/confirmed-state/write";
 import { COMMAND_ACTION_LAUNCHES, launchCommandFromAction } from "@/widgets/status/action-launches";
 import { CARD_ACTION_TITLES } from "@/widgets/status/card-actions";
 
@@ -36,9 +37,7 @@ test.each([
 
 test("the Refresh Pods Status action launches even when the latest read finished moments ago", async () => {
   using support = createSupportDirectory();
-  recordSettledConfirmedStateReports({
-    listeningMode: { status: "fulfilled", value: { state: "transparency", deviceName: null } },
-  });
+  await saveDeviceStatusRead(Promise.resolve(createConfirmedDeviceStatus("transparency", "on")));
   vi.mocked(launchCommand).mockResolvedValue();
 
   await launchCommandFromAction("refresh-pods-status");

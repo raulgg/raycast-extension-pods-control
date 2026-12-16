@@ -1,4 +1,3 @@
-import { chooseDeviceName } from "./device-row";
 import { chooseCliMissingReadingStatusOrConnectionCard, createNoValueToShowCard } from "./empty-cards";
 import { createFeatureRows, showsNoValue } from "./feature-rows";
 import { hasLatestReadFinishedRecently } from "./recent-read";
@@ -10,21 +9,23 @@ function selectRefreshPodsStatusOrSettingsAction(isRefreshPodsStatusTurnedOff: b
 }
 
 export function mapConfirmedStateToCard(cardSourceFacts: CardSourceFacts): Card {
-  const { store, isRefreshPodsStatusTurnedOff, nowEpochMilliseconds } = cardSourceFacts;
+  const { statusRecord, isRefreshPodsStatusTurnedOff, nowEpochMilliseconds } = cardSourceFacts;
   const refreshPodsStatusOrSettingsAction = selectRefreshPodsStatusOrSettingsAction(isRefreshPodsStatusTurnedOff);
 
   const emptyCard = chooseCliMissingReadingStatusOrConnectionCard(cardSourceFacts, refreshPodsStatusOrSettingsAction);
   if (emptyCard !== null) return emptyCard;
 
-  const chosenDeviceName = chooseDeviceName(store);
-  const featureRows = createFeatureRows(store, {
+  if (statusRecord === null) return createNoValueToShowCard(null, refreshPodsStatusOrSettingsAction);
+
+  const { deviceName } = statusRecord;
+  const featureRows = createFeatureRows(statusRecord, {
     refreshPodsStatusOrSettingsAction,
     isOutdatedWhileRefreshPodsStatusIsTurnedOff:
-      isRefreshPodsStatusTurnedOff && !hasLatestReadFinishedRecently(store, nowEpochMilliseconds),
-    chosenDeviceName,
+      isRefreshPodsStatusTurnedOff && !hasLatestReadFinishedRecently(statusRecord, nowEpochMilliseconds),
+    deviceName,
   });
   if (featureRows.every(showsNoValue)) {
-    return createNoValueToShowCard(chosenDeviceName, refreshPodsStatusOrSettingsAction);
+    return createNoValueToShowCard(deviceName, refreshPodsStatusOrSettingsAction);
   }
-  return createRowsCard(chosenDeviceName, featureRows, refreshPodsStatusOrSettingsAction);
+  return createRowsCard(deviceName, featureRows, refreshPodsStatusOrSettingsAction);
 }

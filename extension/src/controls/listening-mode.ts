@@ -2,23 +2,23 @@ import { getPreferenceValues, openCommandPreferences } from "@raycast/api";
 import * as PodsControlCli from "../cli/client";
 import { CliError } from "../cli/errors";
 import { type SubtitleRevision } from "../commands/launch-context";
-import { recordSettledConfirmedStateReports } from "../confirmed-state/write";
+import { type ConfirmedChange } from "../confirmed-state/write";
 import { LISTENING_MODE_PRESENTATION, listeningModeHud } from "../features/presentation";
 import { ToastManager } from "../feedback/toast-manager";
 import { publishListeningModeSubtitle } from "../subtitles/feature-subtitles";
-import { extractConfirmedStateReportFromError, runWithSubtitleOperation, showCliFailure } from "./control-operation";
+import { extractConfirmedStateReportFromError, runControlOperation, showCliFailure } from "./control-operation";
 import type { ConfirmedStateReport, ListeningModes } from "../features/types";
 interface SetListeningModeCommandOptions {
-  updateCycleSubtitle: boolean;
+  shouldUpdateCycleSubtitle: boolean;
 }
 
-function recordListeningModeReport(confirmedReport: ConfirmedStateReport<ListeningModes>): void {
-  recordSettledConfirmedStateReports({ listeningMode: { status: "fulfilled", value: confirmedReport } });
+function createListeningModeChange({ state, deviceName }: ConfirmedStateReport<ListeningModes>): ConfirmedChange {
+  return { deviceName, feature: "listeningMode", state };
 }
 
 export async function runSetListeningModeCommand(
   modeToActivate: ListeningModes,
-  { updateCycleSubtitle }: SetListeningModeCommandOptions,
+  { shouldUpdateCycleSubtitle }: SetListeningModeCommandOptions,
 ): Promise<void> {
   const { label } = LISTENING_MODE_PRESENTATION[modeToActivate];
   const toast = new ToastManager({
@@ -28,25 +28,25 @@ export async function runSetListeningModeCommand(
   });
   await toast.setToLoading();
 
-  const run = async (revision: SubtitleRevision): Promise<void> => {
+  const confirmSet = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const confirmedReport = await PodsControlCli.setListeningMode(modeToActivate);
-      recordListeningModeReport(confirmedReport);
-      if (updateCycleSubtitle) {
+      if (shouldUpdateCycleSubtitle) {
         await publishListeningModeSubtitle(confirmedReport.state, revision);
       }
       await toast.setToSuccess({ titleOverride: listeningModeHud(confirmedReport.state) });
+      return createListeningModeChange(confirmedReport);
     } catch (error) {
       const carriedReport = extractConfirmedStateReportFromError(error, PodsControlCli.extractListeningModeReport);
-      if (carriedReport) recordListeningModeReport(carriedReport);
-      if (updateCycleSubtitle) {
+      if (shouldUpdateCycleSubtitle) {
         await publishListeningModeSubtitle(carriedReport?.state ?? null, revision);
       }
-      await showCliFailure(toast, error, { offRequested: modeToActivate === "off" });
+      await showCliFailure(toast, error, { isOffRequested: modeToActivate === "off" });
+      return carriedReport && createListeningModeChange(carriedReport);
     }
   };
 
-  await runWithSubtitleOperation("listening-mode", toast, run);
+  await runControlOperation("listening-mode", toast, confirmSet);
 }
 
 function getEnabledListeningModes(): ListeningModes[] {
@@ -57,6 +57,22 @@ function getEnabledListeningModes(): ListeningModes[] {
   if (preferences.cycleAdaptive) enabledModes.push("adaptive");
   if (preferences.cycleAnc) enabledModes.push("noise-cancellation");
   return enabledModes;
+}
+
+async function showCycleFailure(toast: ToastManager, error: unknown): Promise<void> {
+  if (error instanceof CliError && error.code === "unsupported") {
+    await toast.setToFailure({
+      error: new Error(
+        "The connected device supports fewer than two of the enabled listening modes. Adjust the command preferences.",
+      ),
+      action: {
+        title: "Open Command Preferences",
+        onAction: openCommandPreferences,
+      },
+    });
+    return;
+  }
+  await showCliFailure(toast, error, { isOffRequested: false });
 }
 
 export async function runCycleListeningModeCommand(): Promise<void> {
@@ -79,33 +95,21 @@ export async function runCycleListeningModeCommand(): Promise<void> {
     return;
   }
 
-  const run = async (revision: SubtitleRevision): Promise<void> => {
+  const confirmCycle = async (revision: SubtitleRevision): Promise<ConfirmedChange | null> => {
     try {
       const confirmedReport = await PodsControlCli.cycleListeningMode(enabledModes);
-      recordListeningModeReport(confirmedReport);
       await publishListeningModeSubtitle(confirmedReport.state, revision);
       await toast.setToSuccess({
         titleOverride: listeningModeHud(confirmedReport.state),
       });
+      return createListeningModeChange(confirmedReport);
     } catch (error) {
       const carriedReport = extractConfirmedStateReportFromError(error, PodsControlCli.extractListeningModeReport);
-      if (carriedReport) recordListeningModeReport(carriedReport);
       await publishListeningModeSubtitle(carriedReport?.state ?? null, revision);
-      if (error instanceof CliError && error.code === "unsupported") {
-        await toast.setToFailure({
-          error: new Error(
-            "The connected device supports fewer than two of the enabled listening modes. Adjust the command preferences.",
-          ),
-          action: {
-            title: "Open Command Preferences",
-            onAction: openCommandPreferences,
-          },
-        });
-        return;
-      }
-      await showCliFailure(toast, error, { offRequested: false });
+      await showCycleFailure(toast, error);
+      return carriedReport && createListeningModeChange(carriedReport);
     }
   };
 
-  await runWithSubtitleOperation("listening-mode", toast, run);
+  await runControlOperation("listening-mode", toast, confirmCycle);
 }
